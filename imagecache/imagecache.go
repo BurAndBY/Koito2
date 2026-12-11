@@ -9,14 +9,12 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/google/uuid"
-	"github.com/h2non/bimg"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -28,6 +26,7 @@ const (
 	ImageSizeMedium ImageSize = "300x300"
 	ImageSizeLarge  ImageSize = "640x640"
 	ImageSizeXL     ImageSize = "1000x1000"
+	ImageSizeBanner ImageSize = "banner"
 	ImageSizeSource ImageSize = "source"
 
 	ImageCacheDir = "image_cache"
@@ -45,6 +44,8 @@ func (s ImageSize) Width() int {
 		return 640
 	case ImageSizeXL:
 		return 1000
+	case ImageSizeBanner:
+		return 1600
 	case ImageSizeSource:
 		return 1200
 	default:
@@ -82,6 +83,34 @@ func DownloadImage(imgid uuid.UUID, url string) error {
 // SaveImage saves the image at source quality to the cache.
 func SaveImage(imgid uuid.UUID, image io.Reader) error {
 	return compressAndSaveImage(imgid, ImageSizeSource, image)
+}
+
+// DownloadBannerImage downloads a banner image from the given URL and saves it preserving aspect ratio.
+func DownloadBannerImage(imgid uuid.UUID, url string) error {
+	err := images.ValidateImageURL(url)
+	if err != nil {
+		return fmt.Errorf("DownloadBannerImage: %w", err)
+	}
+	resp, err := http.Get(url)
+	if err != nil {
+		return fmt.Errorf("DownloadBannerImage: http.Get: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("DownloadBannerImage: failed to download image, status: %s", resp.Status)
+	}
+
+	err = compressAndSaveImage(imgid, ImageSizeBanner, resp.Body)
+	if err != nil {
+		return fmt.Errorf("DownloadBannerImage: %w", err)
+	}
+	return nil
+}
+
+// SaveBannerImage saves a banner image preserving its aspect ratio.
+func SaveBannerImage(imgid uuid.UUID, image io.Reader) error {
+	return compressAndSaveImage(imgid, ImageSizeBanner, image)
 }
 
 type ImageInfo struct {
@@ -128,15 +157,29 @@ func GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
 
 	return &ImageInfo{
 		Path: desiredImgPath,
-		Mime: "image/webp",
+		Mime: detectImageMime(desiredImgPath),
 	}, nil
+}
+
+func detectImageMime(imgPath string) string {
+	f, err := os.Open(imgPath)
+	if err != nil {
+		return "image/webp"
+	}
+	defer f.Close()
+	buf := make([]byte, 512)
+	n, err := f.Read(buf)
+	if err != nil || n == 0 {
+		return "image/webp"
+	}
+	return http.DetectContentType(buf[:n])
 }
 
 // Returns the ImageSize from a filename such as "1000x1000.webp", or an error if the size cannot be parsed.
 func ParseImageSize(s string) (ImageSize, error) {
 	s = strings.Split(s, ".")[0]
 	switch ImageSize(s) {
-	case ImageSizeXS, ImageSizeSmall, ImageSizeMedium, ImageSizeLarge, ImageSizeXL:
+	case ImageSizeXS, ImageSizeSmall, ImageSizeMedium, ImageSizeLarge, ImageSizeXL, ImageSizeBanner:
 		return ImageSize(s), nil
 	default:
 		return "", fmt.Errorf("ParseImageSize: invalid image size %q", s)
@@ -161,7 +204,7 @@ func saveImage(imgid uuid.UUID, size ImageSize, data io.Reader) error {
 	imagePath := BuildImagePath(imgid, size)
 
 	// Ensure the cache directory exists
-	err := os.MkdirAll(path.Dir(imagePath), 0744)
+	err := os.MkdirAll(filepath.Dir(imagePath), 0744)
 	if err != nil {
 		return fmt.Errorf("saveImage: failed to create full image cache directory: %w", err)
 	}
@@ -180,45 +223,6 @@ func saveImage(imgid uuid.UUID, size ImageSize, data io.Reader) error {
 	}
 
 	return nil
-}
-
-func compressImage(size ImageSize, data io.Reader) (io.Reader, error) {
-	imgBytes, err := io.ReadAll(data)
-	if err != nil {
-		return nil, fmt.Errorf("compressImage: io.ReadAll: %w", err)
-	}
-	px := size.Width()
-
-	if size == ImageSizeSource {
-		ogsize, err := bimg.Size(imgBytes)
-		if err != nil {
-			return nil, fmt.Errorf("compressImage: bimg.Size: %w", err)
-		}
-		tmpx := min(ogsize.Width, ogsize.Height)
-		px = min(tmpx, ImageSizeSource.Width())
-	}
-
-	quality := 85
-	if size == ImageSizeSource {
-		quality = 100
-	}
-
-	// Resize with bimg
-	imgBytes, err = bimg.NewImage(imgBytes).Process(bimg.Options{
-		Width:         px,
-		Height:        px,
-		Crop:          true,
-		Quality:       quality,
-		StripMetadata: true,
-		Type:          bimg.WEBP,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("compressImage: bimg.NewImage: %w", err)
-	}
-	if len(imgBytes) == 0 {
-		return nil, fmt.Errorf("compressImage: failed to compress image: %w", err)
-	}
-	return bytes.NewReader(imgBytes), nil
 }
 
 func DeleteImage(filename uuid.UUID) error {

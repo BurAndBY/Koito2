@@ -1,2 +1,5 @@
 test_config_dir
 .env
+koito_data
+koito.exe
+client/bun.lock
