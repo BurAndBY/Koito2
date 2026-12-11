@@ -41,7 +41,8 @@ func StatsHandler(store statsStore) http.HandlerFunc {
 
 		l.Debug().Msg("StatsHandler: Fetching statistics")
 
-		cacheKeyString := fmt.Sprintf("stats_%s_%s", r.URL.Query().Encode(), tf.Timezone.String())
+		uid := db.UserIDFromContext(r.Context())
+		cacheKeyString := fmt.Sprintf("stats_u%d_%s_%s", uid, r.URL.Query().Encode(), tf.Timezone.String())
 
 		if cachedStatsI, ok := memkv.Store.Get(cacheKeyString); ok {
 			if cachedStats, ok := cachedStatsI.(*StatsResponse); ok {
@@ -104,6 +105,13 @@ func StatsHandler(store statsStore) http.HandlerFunc {
 
 		l.Debug().Msg("StatsHandler: Successfully fetched statistics")
 
+		safeDiv := func(num, den float32) float32 {
+			if den == 0 {
+				return 0
+			}
+			return num / den
+		}
+
 		resp := &StatsResponse{
 			ListenCount:     listens,
 			TrackCount:      tracks,
@@ -111,15 +119,15 @@ func StatsHandler(store statsStore) http.HandlerFunc {
 			ArtistCount:     artists,
 			MinutesListened: timeListenedS / 60,
 			DaysActive:      activeDays,
-			AvgDailyPlays:   float32(listens) / float32(activeDays),
-			TracksPerArtist: float32(tracks) / float32(artists),
-			AlbumsPerArtist: float32(albums) / float32(artists),
+			AvgDailyPlays:   safeDiv(float32(listens), float32(activeDays)),
+			TracksPerArtist: safeDiv(float32(tracks), float32(artists)),
+			AlbumsPerArtist: safeDiv(float32(albums), float32(artists)),
 			LongestStreak:   longestStreak,
 		}
 
 		utils.WriteJSON(w, http.StatusOK, resp)
 
-		// save to cache for 30 minutes
-		memkv.Store.Set(cacheKeyString, resp, 30*time.Minute)
+		// short cache so newly scrobbled tracks appear quickly per user
+		memkv.Store.Set(cacheKeyString, resp, 10*time.Second)
 	}
 }

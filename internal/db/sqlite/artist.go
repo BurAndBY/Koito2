@@ -64,25 +64,28 @@ func (s *Sqlite) GetArtist(ctx context.Context, opts db.GetArtistOpts) (*models.
 		utils.Unique(&aliases)
 	}
 
+	ufL, uargs := userFilter(ctx, "l.user_id")
+	uwL, uwargs := userWhere(ctx, "l.user_id")
+
 	var listenCount int64
 	s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM listens l JOIN artist_tracks at2 ON l.track_id = at2.track_id WHERE at2.artist_id = ?`,
-		opts.ID).Scan(&listenCount)
+		`SELECT COUNT(*) FROM listens l JOIN artist_tracks at2 ON l.track_id = at2.track_id WHERE at2.artist_id = ?`+ufL,
+		append([]any{opts.ID}, uargs...)...).Scan(&listenCount)
 
 	var timeListened int64
 	s.db.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(t.duration), 0)
 		FROM listens l JOIN tracks t ON l.track_id = t.id
 		JOIN artist_tracks at2 ON t.id = at2.track_id
-		WHERE at2.artist_id = ?`,
-		opts.ID).Scan(&timeListened)
+		WHERE at2.artist_id = ?`+ufL,
+		append([]any{opts.ID}, uargs...)...).Scan(&timeListened)
 
 	var firstListenUnix int64
 	err = s.db.QueryRowContext(ctx, `
 		SELECT l.listened_at FROM listens l
 		JOIN artist_tracks at2 ON l.track_id = at2.track_id
-		WHERE at2.artist_id = ? ORDER BY l.listened_at ASC LIMIT 1`,
-		opts.ID).Scan(&firstListenUnix)
+		WHERE at2.artist_id = ?`+ufL+` ORDER BY l.listened_at ASC LIMIT 1`,
+		append([]any{opts.ID}, uargs...)...).Scan(&firstListenUnix)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("GetArtist: first listen: %w", err)
 	}
@@ -92,10 +95,10 @@ func (s *Sqlite) GetArtist(ctx context.Context, opts db.GetArtistOpts) (*models.
 		SELECT rank FROM (
 			SELECT at2.artist_id,
 			       RANK() OVER (ORDER BY COUNT(*) DESC) AS rank
-			FROM listens l JOIN artist_tracks at2 ON l.track_id = at2.track_id
+			FROM listens l JOIN artist_tracks at2 ON l.track_id = at2.track_id`+uwL+`
 			GROUP BY at2.artist_id
 		) WHERE artist_id = ?`,
-		opts.ID).Scan(&rank)
+		append(append([]any{}, uwargs...), opts.ID)...).Scan(&rank)
 
 	return &models.Artist{
 		ID:           opts.ID,
@@ -375,12 +378,13 @@ func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpt
 	t1, t2 := db.TimeframeToTimeRange(opts.Timeframe)
 
 	// Unified query using CTEs, deferred joins, and a total_count window function
+	ufL, uargs := userFilter(ctx, "l.user_id")
 	query := `
 		WITH ArtistCounts AS (
 			SELECT at2.artist_id, COUNT(*) AS listen_count
 			FROM listens l
 			JOIN artist_tracks at2 ON l.track_id = at2.track_id
-			WHERE l.listened_at BETWEEN ? AND ?
+			WHERE l.listened_at BETWEEN ? AND ?` + ufL + `
 			GROUP BY at2.artist_id
 		),
 		RankedArtists AS (
@@ -398,7 +402,9 @@ func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpt
 		JOIN artists_with_name awn ON awn.id = r.artist_id
 		ORDER BY r.rank, r.artist_id`
 
-	rows, err := s.db.QueryContext(ctx, query, t1.Unix(), t2.Unix(), opts.Limit, offset)
+	args := append([]any{t1.Unix(), t2.Unix()}, uargs...)
+	args = append(args, opts.Limit, offset)
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("GetTopArtistsPaginated: %w", err)
 	}
@@ -532,28 +538,32 @@ func (s *Sqlite) SetPrimaryTrackArtist(ctx context.Context, id int32, artistId i
 
 func (s *Sqlite) CountArtists(ctx context.Context, timeframe db.Timeframe) (int64, error) {
 	t1, t2 := db.TimeframeToTimeRange(timeframe)
+	ufL, uargs := userFilter(ctx, "l.user_id")
+	args := append([]any{t1.Unix(), t2.Unix()}, uargs...)
 	var count int64
 	err := s.db.QueryRowContext(ctx, `
 		SELECT COUNT(DISTINCT at2.artist_id)
 		FROM listens l JOIN artist_tracks at2 ON l.track_id = at2.track_id
-		WHERE l.listened_at BETWEEN ? AND ?`,
-		t1.Unix(), t2.Unix()).Scan(&count)
+		WHERE l.listened_at BETWEEN ? AND ?`+ufL,
+		args...).Scan(&count)
 	return count, err
 }
 
 func (s *Sqlite) CountNewArtists(ctx context.Context, timeframe db.Timeframe) (int64, error) {
 	t1, t2 := db.TimeframeToTimeRange(timeframe)
+	uwL, uwargs := userWhere(ctx, "l.user_id")
+	args := append(append([]any{}, uwargs...), t1.Unix(), t2.Unix())
 	var count int64
 	err := s.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM (
 			SELECT at2.artist_id
 			FROM listens l
 			JOIN tracks t ON l.track_id = t.id
-			JOIN artist_tracks at2 ON t.id = at2.track_id
+			JOIN artist_tracks at2 ON t.id = at2.track_id`+uwL+`
 			GROUP BY at2.artist_id
 			HAVING MIN(l.listened_at) BETWEEN ? AND ?
 		)`,
-		t1.Unix(), t2.Unix()).Scan(&count)
+		args...).Scan(&count)
 	return count, err
 }
 

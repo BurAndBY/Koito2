@@ -23,43 +23,49 @@ func (s *Sqlite) GetListenActivity(ctx context.Context, opts db.ListenActivityOp
 
 	loc := opts.Timezone
 
+	ufL, uargs := userFilter(ctx, "l.user_id")
+	uf, _ := userFilter(ctx, "user_id")
 	var rows *sql.Rows
 	var err error
 
 	switch {
 	case opts.ArtistID > 0:
+		args := append([]any{t1.Unix(), t2.Unix(), opts.ArtistID}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (l.listened_at / 3600) * 3600 AS hour_bucket, COUNT(*) AS listen_count
 			FROM listens l
 			JOIN artist_tracks at2 ON l.track_id = at2.track_id
-			WHERE l.listened_at >= ? AND l.listened_at < ? AND at2.artist_id = ?
+			WHERE l.listened_at >= ? AND l.listened_at < ? AND at2.artist_id = ?`+ufL+`
 			GROUP BY hour_bucket`,
-			t1.Unix(), t2.Unix(), opts.ArtistID,
+			args...,
 		)
 	case opts.AlbumID > 0:
+		args := append([]any{t1.Unix(), t2.Unix(), opts.AlbumID}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (l.listened_at / 3600) * 3600 AS hour_bucket, COUNT(*) AS listen_count
 			FROM listens l
 			JOIN tracks t ON l.track_id = t.id
-			WHERE l.listened_at >= ? AND l.listened_at < ? AND t.release_id = ?
+			WHERE l.listened_at >= ? AND l.listened_at < ? AND t.release_id = ?`+ufL+`
 			GROUP BY hour_bucket`,
-			t1.Unix(), t2.Unix(), opts.AlbumID,
+			args...,
 		)
 	case opts.TrackID > 0:
+		args := append([]any{t1.Unix(), t2.Unix(), opts.TrackID}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (listened_at / 3600) * 3600 AS hour_bucket, COUNT(*) AS listen_count
 			FROM listens
-			WHERE listened_at >= ? AND listened_at < ? AND track_id = ?
+			WHERE listened_at >= ? AND listened_at < ? AND track_id = ?`+uf+`
 			GROUP BY hour_bucket`,
-			t1.Unix(), t2.Unix(), opts.TrackID,
+			args...,
 		)
 	default:
+		args := append([]any{t1.Unix(), t2.Unix()}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (listened_at / 3600) * 3600 AS hour_bucket, COUNT(*) AS listen_count
 			FROM listens
-			WHERE listened_at >= ? AND listened_at < ?
+			WHERE listened_at >= ? AND listened_at < ?`+uf+`
 			GROUP BY hour_bucket`,
-			t1.Unix(), t2.Unix(),
+			args...,
 		)
 	}
 
@@ -115,47 +121,53 @@ func (s *Sqlite) GetListenStreak(ctx context.Context, opts db.ListenActivityOpts
 	now := time.Now().In(loc)
 	endOfToday := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 999999999, loc)
 
+	ufL, uargs := userFilter(ctx, "l.user_id")
+	uf, _ := userFilter(ctx, "user_id")
 	var rows *sql.Rows
 	var err error
 
 	switch {
 	case opts.ArtistID > 0:
+		args := append([]any{endOfToday.Unix(), opts.ArtistID}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (l.listened_at / 3600) * 3600 AS hour_bucket
 			FROM listens l
 			JOIN artist_tracks at2 ON l.track_id = at2.track_id
-			WHERE l.listened_at <= ? AND at2.artist_id = ?
+			WHERE l.listened_at <= ? AND at2.artist_id = ?`+ufL+`
 			GROUP BY hour_bucket
 			ORDER BY hour_bucket DESC`,
-			endOfToday.Unix(), opts.ArtistID,
+			args...,
 		)
 	case opts.AlbumID > 0:
+		args := append([]any{endOfToday.Unix(), opts.AlbumID}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (l.listened_at / 3600) * 3600 AS hour_bucket
 			FROM listens l
 			JOIN tracks t ON l.track_id = t.id
-			WHERE l.listened_at <= ? AND t.release_id = ?
+			WHERE l.listened_at <= ? AND t.release_id = ?`+ufL+`
 			GROUP BY hour_bucket
 			ORDER BY hour_bucket DESC`,
-			endOfToday.Unix(), opts.AlbumID,
+			args...,
 		)
 	case opts.TrackID > 0:
+		args := append([]any{endOfToday.Unix(), opts.TrackID}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (listened_at / 3600) * 3600 AS hour_bucket
 			FROM listens
-			WHERE listened_at <= ? AND track_id = ?
+			WHERE listened_at <= ? AND track_id = ?`+uf+`
 			GROUP BY hour_bucket
 			ORDER BY hour_bucket DESC`,
-			endOfToday.Unix(), opts.TrackID,
+			args...,
 		)
 	default:
+		args := append([]any{endOfToday.Unix()}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (listened_at / 3600) * 3600 AS hour_bucket
 			FROM listens
-			WHERE listened_at <= ?
+			WHERE listened_at <= ?`+uf+`
 			GROUP BY hour_bucket
 			ORDER BY hour_bucket DESC`,
-			endOfToday.Unix(),
+			args...,
 		)
 	}
 	if err != nil {
@@ -213,13 +225,15 @@ func (s *Sqlite) GetActiveDays(ctx context.Context, tz *time.Location) (int, err
 	now := time.Now()
 	eodUnix := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, tz).Unix()
 
+	uf, uargs := userFilter(ctx, "user_id")
+	args := append([]any{eodUnix}, uargs...)
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT (listened_at / 86400) * 86400 AS day_bucket,
        	COUNT(*) AS listen_count
 		FROM listens
-		WHERE listened_at <= ?
+		WHERE listened_at <= ?`+uf+`
 		GROUP BY day_bucket
-		ORDER BY day_bucket DESC`, eodUnix)
+		ORDER BY day_bucket DESC`, args...)
 
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, fmt.Errorf("GetListenStreak: %w", err)
@@ -244,47 +258,53 @@ func (s *Sqlite) GetLongestListenStreak(ctx context.Context, opts db.ListenActiv
 	now := time.Now().In(loc)
 	endOfToday := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 999999999, loc)
 
+	ufL, uargs := userFilter(ctx, "l.user_id")
+	uf, _ := userFilter(ctx, "user_id")
 	var rows *sql.Rows
 	var err error
 
 	switch {
 	case opts.ArtistID > 0:
+		args := append([]any{endOfToday.Unix(), opts.ArtistID}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (l.listened_at / 3600) * 3600 AS hour_bucket
 			FROM listens l
 			JOIN artist_tracks at2 ON l.track_id = at2.track_id
-			WHERE l.listened_at <= ? AND at2.artist_id = ?
+			WHERE l.listened_at <= ? AND at2.artist_id = ?`+ufL+`
 			GROUP BY hour_bucket
 			ORDER BY hour_bucket DESC`,
-			endOfToday.Unix(), opts.ArtistID,
+			args...,
 		)
 	case opts.AlbumID > 0:
+		args := append([]any{endOfToday.Unix(), opts.AlbumID}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (l.listened_at / 3600) * 3600 AS hour_bucket
 			FROM listens l
 			JOIN tracks t ON l.track_id = t.id
-			WHERE l.listened_at <= ? AND t.release_id = ?
+			WHERE l.listened_at <= ? AND t.release_id = ?`+ufL+`
 			GROUP BY hour_bucket
 			ORDER BY hour_bucket DESC`,
-			endOfToday.Unix(), opts.AlbumID,
+			args...,
 		)
 	case opts.TrackID > 0:
+		args := append([]any{endOfToday.Unix(), opts.TrackID}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (listened_at / 3600) * 3600 AS hour_bucket
 			FROM listens
-			WHERE listened_at <= ? AND track_id = ?
+			WHERE listened_at <= ? AND track_id = ?`+uf+`
 			GROUP BY hour_bucket
 			ORDER BY hour_bucket DESC`,
-			endOfToday.Unix(), opts.TrackID,
+			args...,
 		)
 	default:
+		args := append([]any{endOfToday.Unix()}, uargs...)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT (listened_at / 3600) * 3600 AS hour_bucket
 			FROM listens
-			WHERE listened_at <= ?
+			WHERE listened_at <= ?`+uf+`
 			GROUP BY hour_bucket
 			ORDER BY hour_bucket DESC`,
-			endOfToday.Unix(),
+			args...,
 		)
 	}
 	if err != nil {

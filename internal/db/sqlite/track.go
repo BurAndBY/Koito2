@@ -65,19 +65,25 @@ func (s *Sqlite) getTrackByID(ctx context.Context, id int32) (*models.Track, err
 	}
 	track.Artists = artists
 
+	uf, uargs := userFilter(ctx, "user_id")
+	ufL, _ := userFilter(ctx, "l.user_id")
+	uw, uwargs := userWhere(ctx, "user_id")
+
 	var listenCount int64
-	s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM listens WHERE track_id = ?`, id).Scan(&listenCount)
+	s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM listens WHERE track_id = ?`+uf,
+		append([]any{id}, uargs...)...).Scan(&listenCount)
 	track.ListenCount = listenCount
 
 	var timeListened int64
 	s.db.QueryRowContext(ctx, `
-		SELECT COALESCE(SUM(t.duration), 0) FROM listens l JOIN tracks t ON l.track_id = t.id WHERE t.id = ?`,
-		id).Scan(&timeListened)
+		SELECT COALESCE(SUM(t.duration), 0) FROM listens l JOIN tracks t ON l.track_id = t.id WHERE t.id = ?`+ufL,
+		append([]any{id}, uargs...)...).Scan(&timeListened)
 	track.TimeListened = timeListened
 
 	var firstListenUnix int64
 	err = s.db.QueryRowContext(ctx,
-		`SELECT listened_at FROM listens WHERE track_id = ? ORDER BY listened_at ASC LIMIT 1`, id).
+		`SELECT listened_at FROM listens WHERE track_id = ?`+uf+` ORDER BY listened_at ASC LIMIT 1`,
+		append([]any{id}, uargs...)...).
 		Scan(&firstListenUnix)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("getTrackByID: first listen: %w", err)
@@ -88,8 +94,9 @@ func (s *Sqlite) getTrackByID(ctx context.Context, id int32) (*models.Track, err
 	s.db.QueryRowContext(ctx, `
 		SELECT rank FROM (
 			SELECT track_id, RANK() OVER (ORDER BY COUNT(*) DESC) AS rank
-			FROM listens GROUP BY track_id
-		) WHERE track_id = ?`, id).Scan(&rank)
+			FROM listens`+uw+` GROUP BY track_id
+		) WHERE track_id = ?`,
+		append(append([]any{}, uwargs...), id)...).Scan(&rank)
 	track.AllTimeRank = rank
 
 	return &track, nil
@@ -428,6 +435,8 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 	offset := (opts.Page - 1) * opts.Limit
 	t1, t2 := db.TimeframeToTimeRange(opts.Timeframe)
 
+	ufL, uargs := userFilter(ctx, "l.user_id")
+	uf, _ := userFilter(ctx, "user_id")
 	var rows *sql.Rows
 	var err error
 
@@ -438,7 +447,7 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 				SELECT l.track_id, COUNT(*) AS listen_count
 				FROM listens l
 				JOIN tracks t ON l.track_id = t.id
-				WHERE l.listened_at BETWEEN ? AND ? AND t.release_id = ?
+				WHERE l.listened_at BETWEEN ? AND ? AND t.release_id = ?` + ufL + `
 				GROUP BY l.track_id
 			),
 			RankedTracks AS (
@@ -455,7 +464,9 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 			JOIN releases rls ON twt.release_id = rls.id
 			ORDER BY r.rank, r.track_id`
 
-		rows, err = s.db.QueryContext(ctx, query, t1.Unix(), t2.Unix(), opts.AlbumID, opts.Limit, offset)
+		args := append([]any{t1.Unix(), t2.Unix(), opts.AlbumID}, uargs...)
+		args = append(args, opts.Limit, offset)
+		rows, err = s.db.QueryContext(ctx, query, args...)
 
 	case opts.ArtistID > 0:
 		query := `
@@ -463,7 +474,7 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 				SELECT l.track_id, COUNT(*) AS listen_count
 				FROM listens l
 				JOIN artist_tracks at2 ON l.track_id = at2.track_id
-				WHERE l.listened_at BETWEEN ? AND ? AND at2.artist_id = ?
+				WHERE l.listened_at BETWEEN ? AND ? AND at2.artist_id = ?` + ufL + `
 				GROUP BY l.track_id
 			),
 			RankedTracks AS (
@@ -480,14 +491,16 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 			JOIN releases rls ON twt.release_id = rls.id
 			ORDER BY r.rank, r.track_id`
 
-		rows, err = s.db.QueryContext(ctx, query, t1.Unix(), t2.Unix(), opts.ArtistID, opts.Limit, offset)
+		args := append([]any{t1.Unix(), t2.Unix(), opts.ArtistID}, uargs...)
+		args = append(args, opts.Limit, offset)
+		rows, err = s.db.QueryContext(ctx, query, args...)
 
 	default:
 		query := `
 			WITH TrackCounts AS (
 				SELECT track_id, COUNT(*) AS listen_count
 				FROM listens
-				WHERE listened_at BETWEEN ? AND ?
+				WHERE listened_at BETWEEN ? AND ?` + uf + `
 				GROUP BY track_id
 			),
 			RankedTracks AS (
@@ -504,7 +517,9 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 			JOIN releases rls ON twt.release_id = rls.id
 			ORDER BY r.rank, r.track_id`
 
-		rows, err = s.db.QueryContext(ctx, query, t1.Unix(), t2.Unix(), opts.Limit, offset)
+		args := append([]any{t1.Unix(), t2.Unix()}, uargs...)
+		args = append(args, opts.Limit, offset)
+		rows, err = s.db.QueryContext(ctx, query, args...)
 	}
 
 	if err != nil {
@@ -602,23 +617,27 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32) error {
 
 func (s *Sqlite) CountTracks(ctx context.Context, timeframe db.Timeframe) (int64, error) {
 	t1, t2 := db.TimeframeToTimeRange(timeframe)
+	uf, uargs := userFilter(ctx, "user_id")
+	args := append([]any{t1.Unix(), t2.Unix()}, uargs...)
 	var count int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(DISTINCT track_id) FROM listens WHERE listened_at BETWEEN ? AND ?`,
-		t1.Unix(), t2.Unix()).Scan(&count)
+		`SELECT COUNT(DISTINCT track_id) FROM listens WHERE listened_at BETWEEN ? AND ?`+uf,
+		args...).Scan(&count)
 	return count, err
 }
 
 func (s *Sqlite) CountNewTracks(ctx context.Context, timeframe db.Timeframe) (int64, error) {
 	t1, t2 := db.TimeframeToTimeRange(timeframe)
+	uw, uwargs := userWhere(ctx, "user_id")
+	args := append(append([]any{}, uwargs...), t1.Unix(), t2.Unix())
 	var count int64
 	err := s.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM (
-			SELECT track_id FROM listens
+			SELECT track_id FROM listens`+uw+`
 			GROUP BY track_id
 			HAVING MIN(listened_at) BETWEEN ? AND ?
 		)`,
-		t1.Unix(), t2.Unix()).Scan(&count)
+		args...).Scan(&count)
 	return count, err
 }
 

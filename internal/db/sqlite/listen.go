@@ -35,9 +35,11 @@ func (s *Sqlite) DeleteListen(ctx context.Context, trackId int32, listenedAt tim
 	if trackId == 0 {
 		return errors.New("DeleteListen: required parameter 'trackId' missing")
 	}
+	uf, uargs := userFilter(ctx, "user_id")
+	args := append([]any{trackId, listenedAt.Unix()}, uargs...)
 	_, err := s.db.ExecContext(ctx,
-		`DELETE FROM listens WHERE track_id = ? AND listened_at = ?`,
-		trackId, listenedAt.Unix(),
+		`DELETE FROM listens WHERE track_id = ? AND listened_at = ?`+uf,
+		args...,
 	)
 	return err
 }
@@ -61,26 +63,32 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 
 	// Count queries run first, before any main rows query is opened, so
 	// they never compete with an open *sql.Rows for the single connection.
+	ufL, uargs := userFilter(ctx, "l.user_id")
+	uf, _ := userFilter(ctx, "user_id")
 	var count int64
 	switch {
 	case opts.TrackID > 0:
+		args := append([]any{t1.Unix(), t2.Unix(), opts.TrackID}, uargs...)
 		s.db.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM listens WHERE listened_at BETWEEN ? AND ? AND track_id = ?`,
-			t1.Unix(), t2.Unix(), opts.TrackID).Scan(&count)
+			`SELECT COUNT(*) FROM listens WHERE listened_at BETWEEN ? AND ? AND track_id = ?`+uf,
+			args...).Scan(&count)
 	case opts.AlbumID > 0:
+		args := append([]any{t1.Unix(), t2.Unix(), opts.AlbumID}, uargs...)
 		s.db.QueryRowContext(ctx, `
 			SELECT COUNT(*) FROM listens l JOIN tracks t ON l.track_id = t.id
-			WHERE l.listened_at BETWEEN ? AND ? AND t.release_id = ?`,
-			t1.Unix(), t2.Unix(), opts.AlbumID).Scan(&count)
+			WHERE l.listened_at BETWEEN ? AND ? AND t.release_id = ?`+ufL,
+			args...).Scan(&count)
 	case opts.ArtistID > 0:
+		args := append([]any{t1.Unix(), t2.Unix(), opts.ArtistID}, uargs...)
 		s.db.QueryRowContext(ctx, `
 			SELECT COUNT(*) FROM listens l JOIN artist_tracks at2 ON l.track_id = at2.track_id
-			WHERE l.listened_at BETWEEN ? AND ? AND at2.artist_id = ?`,
-			t1.Unix(), t2.Unix(), opts.ArtistID).Scan(&count)
+			WHERE l.listened_at BETWEEN ? AND ? AND at2.artist_id = ?`+ufL,
+			args...).Scan(&count)
 	default:
+		args := append([]any{t1.Unix(), t2.Unix()}, uargs...)
 		s.db.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM listens WHERE listened_at BETWEEN ? AND ?`,
-			t1.Unix(), t2.Unix()).Scan(&count)
+			`SELECT COUNT(*) FROM listens WHERE listened_at BETWEEN ? AND ?`+uf,
+			args...).Scan(&count)
 	}
 
 	// Open and fully drain the main rows query, then close before any
@@ -89,41 +97,49 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	var err error
 	switch {
 	case opts.TrackID > 0:
+		args := append([]any{t1.Unix(), t2.Unix(), opts.TrackID}, uargs...)
+		args = append(args, opts.Limit, offset)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
-			WHERE l.listened_at BETWEEN ? AND ? AND t.id = ?
+			WHERE l.listened_at BETWEEN ? AND ? AND t.id = ?`+ufL+`
 			ORDER BY l.listened_at DESC LIMIT ? OFFSET ?`,
-			t1.Unix(), t2.Unix(), opts.TrackID, opts.Limit, offset,
+			args...,
 		)
 	case opts.AlbumID > 0:
+		args := append([]any{t1.Unix(), t2.Unix(), opts.AlbumID}, uargs...)
+		args = append(args, opts.Limit, offset)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
-			WHERE l.listened_at BETWEEN ? AND ? AND t.release_id = ?
+			WHERE l.listened_at BETWEEN ? AND ? AND t.release_id = ?`+ufL+`
 			ORDER BY l.listened_at DESC LIMIT ? OFFSET ?`,
-			t1.Unix(), t2.Unix(), opts.AlbumID, opts.Limit, offset,
+			args...,
 		)
 	case opts.ArtistID > 0:
+		args := append([]any{t1.Unix(), t2.Unix(), opts.ArtistID}, uargs...)
+		args = append(args, opts.Limit, offset)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
 			JOIN artist_tracks at2 ON t.id = at2.track_id
-			WHERE l.listened_at BETWEEN ? AND ? AND at2.artist_id = ?
+			WHERE l.listened_at BETWEEN ? AND ? AND at2.artist_id = ?`+ufL+`
 			ORDER BY l.listened_at DESC LIMIT ? OFFSET ?`,
-			t1.Unix(), t2.Unix(), opts.ArtistID, opts.Limit, offset,
+			args...,
 		)
 	default:
+		args := append([]any{t1.Unix(), t2.Unix()}, uargs...)
+		args = append(args, opts.Limit, offset)
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
-			WHERE l.listened_at BETWEEN ? AND ?
+			WHERE l.listened_at BETWEEN ? AND ?`+ufL+`
 			ORDER BY l.listened_at DESC LIMIT ? OFFSET ?`,
-			t1.Unix(), t2.Unix(), opts.Limit, offset,
+			args...,
 		)
 	}
 	if err != nil {
@@ -197,8 +213,9 @@ func (s *Sqlite) imageForTrack(ctx context.Context, trackId int32) (*uuid.UUID, 
 }
 
 func (s *Sqlite) GetFirstListenUnix(ctx context.Context) (int64, error) {
-	row := s.db.QueryRow(`
-		SELECT listened_at FROM listens ORDER BY listened_at ASC LIMIT 1;`)
+	uw, uargs := userWhere(ctx, "user_id")
+	row := s.db.QueryRowContext(ctx,
+		`SELECT listened_at FROM listens`+uw+` ORDER BY listened_at ASC LIMIT 1;`, uargs...)
 	var unix int64
 	err := row.Scan(&unix)
 	if err != nil {

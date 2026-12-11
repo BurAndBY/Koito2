@@ -55,13 +55,23 @@ func Authenticate(store db.UserStore, mode AuthMode) func(http.Handler) http.Han
 				}
 
 			case AuthModeLoginGate:
+				user, err = validateSession(ctx, store, r)
+				if err != nil || user == nil {
+					user, err = validateAPIKey(ctx, store, r)
+				}
 				if cfg.LoginGate() {
-					user, err = validateSession(ctx, store, r)
 					if err != nil || user == nil {
-						user, err = validateAPIKey(ctx, store, r)
+						utils.WriteError(w, "unauthorized", http.StatusUnauthorized)
+						return
 					}
 				} else {
-					next.ServeHTTP(w, r)
+					if user != nil {
+						ctx = context.WithValue(ctx, UserContextKey, user)
+						ctx = db.WithUserID(ctx, user.ID)
+					} else if admin, aErr := store.GetAdminUser(ctx); aErr == nil && admin != nil {
+						ctx = db.WithUserID(ctx, admin.ID)
+					}
+					next.ServeHTTP(w, r.WithContext(ctx))
 					return
 				}
 			}
@@ -78,6 +88,7 @@ func Authenticate(store db.UserStore, mode AuthMode) func(http.Handler) http.Han
 			}
 
 			ctx = context.WithValue(ctx, UserContextKey, user)
+			ctx = db.WithUserID(ctx, user.ID)
 			r = r.WithContext(ctx)
 
 			next.ServeHTTP(w, r)
@@ -167,4 +178,18 @@ func GetUserFromContext(ctx context.Context) *models.User {
 		return nil
 	}
 	return user
+}
+
+// RequireAdmin ensures the authenticated user has the admin role.
+func RequireAdmin() func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			user := GetUserFromContext(r.Context())
+			if user == nil || user.Role != models.UserRoleAdmin {
+				utils.WriteError(w, "admin access required", http.StatusForbidden)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
