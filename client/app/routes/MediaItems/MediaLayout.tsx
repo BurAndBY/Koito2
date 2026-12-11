@@ -49,6 +49,7 @@ export default function MediaLayout(props: Props) {
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [addListenModalOpen, setAddListenModalOpen] = useState(false);
   const { user } = useAppContext();
+  const isAdmin = user?.role === "admin";
 
   useEffect(() => {
     average(props.img.xs, { amount: 1 }).then((color) => {
@@ -82,10 +83,12 @@ export default function MediaLayout(props: Props) {
         background: `linear-gradient(to bottom, ${bgColor}, transparent 800px)`,
       }}
     >
-      <ImageDropHandler
-        itemType={props.type.toLowerCase() === "artist" ? "artist" : "album"}
-        onComplete={replaceImageCallback}
-      />
+      {isAdmin && (
+        <ImageDropHandler
+          itemType={props.type.toLowerCase() === "artist" ? "artist" : "album"}
+          onComplete={replaceImageCallback}
+        />
+      )}
       <title>{title}</title>
       <meta property="og:title" content={title} />
       <meta name="description" content={title} />
@@ -148,27 +151,27 @@ export default function MediaLayout(props: Props) {
                 <MbzIcon size={iconSize} hover />
               </Link>
             )}
-            {user && (
+            {user && props.type === "Track" && (
               <>
-                {props.type === "Track" && (
-                  <>
-                    <button
-                      title="Add Listen"
-                      className="hover:cursor-pointer"
-                      onClick={() => setAddListenModalOpen(true)}
-                    >
-                      <Plus
-                        size={iconSize}
-                        className="hover:stroke-(--color-fg-secondary)"
-                      />
-                    </button>
-                    <AddListenModal
-                      open={addListenModalOpen}
-                      setOpen={setAddListenModalOpen}
-                      trackid={props.id}
-                    />
-                  </>
-                )}
+                <button
+                  title="Add Listen"
+                  className="hover:cursor-pointer"
+                  onClick={() => setAddListenModalOpen(true)}
+                >
+                  <Plus
+                    size={iconSize}
+                    className="hover:stroke-(--color-fg-secondary)"
+                  />
+                </button>
+                <AddListenModal
+                  open={addListenModalOpen}
+                  setOpen={setAddListenModalOpen}
+                  trackid={props.id}
+                />
+              </>
+            )}
+            {isAdmin && (
+              <>
                 <button
                   title="Edit Item"
                   className="hover:cursor-pointer"
