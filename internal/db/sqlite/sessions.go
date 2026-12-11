@@ -2,8 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 	"time"
 
@@ -47,19 +45,14 @@ func (s *Sqlite) DeleteSession(ctx context.Context, sessionId uuid.UUID) error {
 }
 
 func (s *Sqlite) GetUserBySession(ctx context.Context, sessionId uuid.UUID) (*models.User, error) {
-	var u models.User
-	var role string
-	err := s.db.QueryRowContext(ctx, `
-		SELECT u.id, u.username, u.role, u.password
+	u, err := scanUser(s.db.QueryRowContext(ctx, `
+		SELECT u.id, u.username, u.role, u.password, u.display_name, u.bio, u.avatar_image, u.banner_image, u.banner_pos_x, u.banner_pos_y, u.banner_zoom
 		FROM users u JOIN sessions se ON u.id = se.user_id
 		WHERE se.id = ? AND se.expires_at > ?
 		LIMIT 1`,
-		sessionId.String(), time.Now().Unix()).Scan(&u.ID, &u.Username, &role, &u.Password)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	} else if err != nil {
+		sessionId.String(), time.Now().Unix()))
+	if err != nil {
 		return nil, fmt.Errorf("GetUserBySession: %w", err)
 	}
-	u.Role = models.UserRole(role)
-	return &u, nil
+	return u, nil
 }

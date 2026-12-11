@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
 	"golang.org/x/crypto/bcrypt"
@@ -47,50 +48,60 @@ func validateAndNormalizePassword(password string) (string, error) {
 	return password, nil
 }
 
-func (s *Sqlite) GetUserByUsername(ctx context.Context, username string) (*models.User, error) {
+func scanUser(row *sql.Row) (*models.User, error) {
 	var u models.User
 	var role string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT id, username, role, password FROM users WHERE username = ?`,
-		strings.ToLower(username)).Scan(&u.ID, &u.Username, &role, &u.Password)
+	var avatarImg, bannerImg sql.NullString
+	err := row.Scan(
+		&u.ID, &u.Username, &role, &u.Password,
+		&u.DisplayName, &u.Bio, &avatarImg, &bannerImg,
+		&u.BannerPosX, &u.BannerPosY, &u.BannerZoom,
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	} else if err != nil {
-		return nil, fmt.Errorf("GetUserByUsername: %w", err)
+		return nil, err
 	}
 	u.Role = models.UserRole(role)
+	u.AvatarID = parseNullableUUID(avatarImg)
+	if u.AvatarID != nil {
+		u.Avatar = catalog.BuildImageList(u.AvatarID)
+	}
+	u.BannerID = parseNullableUUID(bannerImg)
+	if u.BannerID != nil {
+		u.Banner = fmt.Sprintf("/image/%s/banner.webp", u.BannerID.String())
+	}
 	return &u, nil
+}
+
+func (s *Sqlite) GetUserByUsername(ctx context.Context, username string) (*models.User, error) {
+	u, err := scanUser(s.db.QueryRowContext(ctx,
+		`SELECT id, username, role, password, display_name, bio, avatar_image, banner_image, banner_pos_x, banner_pos_y, banner_zoom FROM users WHERE username = ?`,
+		strings.ToLower(username)))
+	if err != nil {
+		return nil, fmt.Errorf("GetUserByUsername: %w", err)
+	}
+	return u, nil
 }
 
 func (s *Sqlite) GetAdminUser(ctx context.Context) (*models.User, error) {
-	var u models.User
-	var role string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT id, username, role, password FROM users WHERE role = 'admin' LIMIT 1`,
-	).Scan(&u.ID, &u.Username, &role, &u.Password)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	} else if err != nil {
+	u, err := scanUser(s.db.QueryRowContext(ctx,
+		`SELECT id, username, role, password, display_name, bio, avatar_image, banner_image, banner_pos_x, banner_pos_y, banner_zoom FROM users WHERE role = 'admin' LIMIT 1`))
+	if err != nil {
 		return nil, fmt.Errorf("GetAdminUser: %w", err)
 	}
-	u.Role = models.UserRole(role)
-	return &u, nil
+	return u, nil
 }
 
 func (s *Sqlite) GetUserByApiKey(ctx context.Context, key string) (*models.User, error) {
-	var u models.User
-	var role string
-	err := s.db.QueryRowContext(ctx, `
-		SELECT u.id, u.username, u.role, u.password
+	u, err := scanUser(s.db.QueryRowContext(ctx, `
+		SELECT u.id, u.username, u.role, u.password, u.display_name, u.bio, u.avatar_image, u.banner_image, u.banner_pos_x, u.banner_pos_y, u.banner_zoom
 		FROM users u JOIN api_keys ak ON u.id = ak.user_id
-		WHERE ak.key = ? LIMIT 1`, key).Scan(&u.ID, &u.Username, &role, &u.Password)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	} else if err != nil {
+		WHERE ak.key = ? LIMIT 1`, key))
+	if err != nil {
 		return nil, fmt.Errorf("GetUserByApiKey: %w", err)
 	}
-	u.Role = models.UserRole(role)
-	return &u, nil
+	return u, nil
 }
 
 func (s *Sqlite) SaveUser(ctx context.Context, opts db.SaveUserOpts) (*models.User, error) {
@@ -157,6 +168,68 @@ func (s *Sqlite) UpdateUser(ctx context.Context, opts db.UpdateUserOpts) error {
 			return fmt.Errorf("UpdateUser: password: %w", err)
 		}
 	}
+	if opts.DisplayName != nil {
+		dn := strings.TrimSpace(*opts.DisplayName)
+		if utf8.RuneCountInString(dn) > 64 {
+			return errors.New("UpdateUser: display name must be at most 64 characters")
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE users SET display_name = ? WHERE id = ?`, dn, opts.ID); err != nil {
+			return fmt.Errorf("UpdateUser: display_name: %w", err)
+		}
+	}
+	if opts.Bio != nil {
+		bio := strings.TrimSpace(*opts.Bio)
+		if utf8.RuneCountInString(bio) > 280 {
+			return errors.New("UpdateUser: bio must be at most 280 characters")
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE users SET bio = ? WHERE id = ?`, bio, opts.ID); err != nil {
+			return fmt.Errorf("UpdateUser: bio: %w", err)
+		}
+	}
+	if opts.ClearAvatar {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE users SET avatar_image = NULL, avatar_image_source = NULL WHERE id = ?`, opts.ID); err != nil {
+			return fmt.Errorf("UpdateUser: clear avatar: %w", err)
+		}
+	} else if opts.AvatarImage != nil {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE users SET avatar_image = ?, avatar_image_source = ? WHERE id = ?`,
+			opts.AvatarImage.String(), opts.AvatarImageSrc, opts.ID); err != nil {
+			return fmt.Errorf("UpdateUser: avatar: %w", err)
+		}
+	}
+	if opts.ClearBanner {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE users SET banner_image = NULL, banner_image_source = NULL, banner_pos_x = 50, banner_pos_y = 50, banner_zoom = 100 WHERE id = ?`, opts.ID); err != nil {
+			return fmt.Errorf("UpdateUser: clear banner: %w", err)
+		}
+	} else if opts.BannerImage != nil {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE users SET banner_image = ?, banner_image_source = ?, banner_pos_x = 50, banner_pos_y = 50, banner_zoom = 100 WHERE id = ?`,
+			opts.BannerImage.String(), opts.BannerImageSrc, opts.ID); err != nil {
+			return fmt.Errorf("UpdateUser: banner: %w", err)
+		}
+	}
+	if opts.BannerPosX != nil {
+		x := max(0.0, min(100.0, *opts.BannerPosX))
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET banner_pos_x = ? WHERE id = ?`, x, opts.ID); err != nil {
+			return fmt.Errorf("UpdateUser: banner_pos_x: %w", err)
+		}
+	}
+	if opts.BannerPosY != nil {
+		y := max(0.0, min(100.0, *opts.BannerPosY))
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET banner_pos_y = ? WHERE id = ?`, y, opts.ID); err != nil {
+			return fmt.Errorf("UpdateUser: banner_pos_y: %w", err)
+		}
+	}
+	if opts.BannerZoom != nil {
+		z := max(100.0, min(300.0, *opts.BannerZoom))
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET banner_zoom = ? WHERE id = ?`, z, opts.ID); err != nil {
+			return fmt.Errorf("UpdateUser: banner_zoom: %w", err)
+		}
+	}
 	return tx.Commit()
 }
 
@@ -207,7 +280,9 @@ func (s *Sqlite) UpdateApiKeyLabel(ctx context.Context, opts db.UpdateApiKeyLabe
 }
 
 func (s *Sqlite) DeleteApiKey(ctx context.Context, id int32) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM api_keys WHERE id = ?`, id)
+	uf, uargs := userFilter(ctx, "user_id")
+	args := append([]any{id}, uargs...)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM api_keys WHERE id = ?`+uf, args...)
 	return err
 }
 

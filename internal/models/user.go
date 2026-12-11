@@ -14,10 +14,19 @@ const (
 )
 
 type User struct {
-	ID       int32    `json:"id"`
-	Username string   `json:"username"`
-	Role     UserRole `json:"role"` // 'admin' | 'user'
-	Password []byte   `json:"-"`
+	ID          int32      `json:"id"`
+	Username    string     `json:"username"`
+	DisplayName string     `json:"display_name"`
+	Bio         string     `json:"bio"`
+	Avatar      ImageList  `json:"avatar"`
+	Banner      string     `json:"banner"`
+	BannerPosX  float64    `json:"banner_pos_x"`
+	BannerPosY  float64    `json:"banner_pos_y"`
+	BannerZoom  float64    `json:"banner_zoom"`
+	AvatarID    *uuid.UUID `json:"-"`
+	BannerID    *uuid.UUID `json:"-"`
+	Role        UserRole   `json:"role"` // 'admin' | 'user'
+	Password    []byte     `json:"-"`
 }
 
 type ApiKey struct {

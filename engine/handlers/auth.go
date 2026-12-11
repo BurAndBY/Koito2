@@ -7,10 +7,93 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
+
+func RegisterHandler(store db.UserStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		l := logger.FromContext(ctx)
+
+		body, err := utils.DecodeBody[struct {
+			Username    string `json:"username"`
+			Password    string `json:"password"`
+			DisplayName string `json:"display_name"`
+			RememberMe  bool   `json:"remember_me"`
+		}](r)
+		if err != nil || body.Username == "" || body.Password == "" {
+			utils.WriteError(w, "username and password are required", http.StatusBadRequest)
+			return
+		}
+
+		existing, err := store.GetUserByUsername(ctx, body.Username)
+		if err != nil {
+			l.Error().Err(err).Msg("RegisterHandler: Database error checking username")
+			utils.WriteError(w, "registration failed", http.StatusInternalServerError)
+			return
+		}
+		if existing != nil {
+			utils.WriteError(w, "username is already taken", http.StatusConflict)
+			return
+		}
+
+		user, err := store.SaveUser(ctx, db.SaveUserOpts{
+			Username: body.Username,
+			Password: body.Password,
+			Role:     models.UserRoleUser,
+		})
+		if err != nil {
+			l.Debug().Err(err).Msg("RegisterHandler: Failed to save user")
+			utils.WriteError(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+
+		if body.DisplayName != "" {
+			dn := body.DisplayName
+			if err := store.UpdateUser(ctx, db.UpdateUserOpts{
+				ID:          user.ID,
+				DisplayName: &dn,
+			}); err == nil {
+				user.DisplayName = dn
+			}
+		}
+
+		if apikey, err := utils.GenerateRandomString(48); err == nil {
+			_, _ = store.SaveApiKey(ctx, db.SaveApiKeyOpts{
+				Key:    apikey,
+				UserID: user.ID,
+				Label:  "Default",
+			})
+		}
+
+		expiresAt := time.Now().Add(24 * time.Hour)
+		if body.RememberMe {
+			expiresAt = time.Now().Add(30 * 24 * time.Hour)
+		}
+
+		session, err := store.SaveSession(ctx, user.ID, expiresAt, body.RememberMe)
+		if err != nil {
+			l.Error().Err(err).Msg("RegisterHandler: Failed to create session")
+			utils.WriteError(w, "account created, please sign in", http.StatusCreated)
+			return
+		}
+
+		http.SetCookie(w, &http.Cookie{
+			Name:     "koito_session",
+			Value:    session.ID.String(),
+			Expires:  expiresAt,
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   false,
+		})
+
+		l.Info().Msgf("RegisterHandler: Created new user %s (ID %d)", user.Username, user.ID)
+		utils.WriteJSON(w, http.StatusCreated, user)
+	}
+}
 
 func LoginHandler(store db.UserStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -138,8 +221,13 @@ func UpdateUserHandler(store db.UserStore) http.HandlerFunc {
 		}
 
 		body, err := utils.DecodeBody[struct {
-			Username *string `json:"username"`
-			Password *string `json:"password"`
+			Username    *string  `json:"username"`
+			Password    *string  `json:"password"`
+			DisplayName *string  `json:"display_name"`
+			Bio         *string  `json:"bio"`
+			BannerPosX  *float64 `json:"banner_pos_x"`
+			BannerPosY  *float64 `json:"banner_pos_y"`
+			BannerZoom  *float64 `json:"banner_zoom"`
 		}](r)
 		if err != nil {
 			l.Debug().Msg("UpdateUserHandler: Invalid request body")
@@ -147,13 +235,21 @@ func UpdateUserHandler(store db.UserStore) http.HandlerFunc {
 			return
 		}
 
-		if body.Username == nil && body.Password == nil {
+		if body.Username == nil && body.Password == nil && body.DisplayName == nil && body.Bio == nil &&
+			body.BannerPosX == nil && body.BannerPosY == nil && body.BannerZoom == nil {
 			l.Debug().Msg("UpdateUserHandler: No update parameters provided")
 			utils.WriteError(w, "no changes specified", http.StatusBadRequest)
 			return
 		}
 
-		opts := db.UpdateUserOpts{ID: user.ID}
+		opts := db.UpdateUserOpts{
+			ID:          user.ID,
+			DisplayName: body.DisplayName,
+			Bio:         body.Bio,
+			BannerPosX:  body.BannerPosX,
+			BannerPosY:  body.BannerPosY,
+			BannerZoom:  body.BannerZoom,
+		}
 		if body.Username != nil {
 			opts.Username = *body.Username
 		}
