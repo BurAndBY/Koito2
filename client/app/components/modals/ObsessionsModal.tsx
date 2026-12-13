@@ -5,10 +5,8 @@ import {
   clearCurrentObsession,
   deleteObsession,
   getObsessions,
-  importObsessions,
   search,
   setObsession,
-  type ImportObsessionItem,
   type Track,
 } from "api/api";
 import { Modal } from "./Modal";
@@ -19,7 +17,6 @@ import {
   Flame,
   Search,
   Trash2,
-  Upload,
   X,
 } from "lucide-react";
 
@@ -27,53 +24,6 @@ interface Props {
   open: boolean;
   setOpen: (open: boolean) => void;
   preselectedTrack?: { id: number; title: string; artist?: string } | null;
-}
-
-function parseImportedObsessions(raw: string): ImportObsessionItem[] {
-  const trimmed = raw.trim();
-  if (!trimmed) return [];
-
-  // 1. Try JSON array or { items: [...] }
-  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
-    try {
-      const parsed = JSON.parse(trimmed);
-      const arr = Array.isArray(parsed) ? parsed : parsed.items;
-      if (Array.isArray(arr)) {
-        return arr
-          .map((item: any) => ({
-            artist: String(item.artist || "").trim(),
-            track: String(item.track || item.name || item.title || "").trim(),
-            album: item.album ? String(item.album).trim() : undefined,
-            reason: item.reason ? String(item.reason).trim() : undefined,
-            created_at: item.created_at ? Number(item.created_at) : undefined,
-            expires_at: item.expires_at ? Number(item.expires_at) : undefined,
-          }))
-          .filter((i) => i.artist && i.track);
-      }
-    } catch {
-      // fall through to text parsing
-    }
-  }
-
-  // 2. Parse lines of "Artist - Track" or "Artist - Track | optional reason"
-  const items: ImportObsessionItem[] = [];
-  for (const line of trimmed.split(/\r?\n/)) {
-    const clean = line.trim();
-    if (!clean) continue;
-    const [mainPart, reasonPart] = clean.split("|").map((s) => s.trim());
-    const sepIdx = mainPart.indexOf(" - ");
-    if (sepIdx === -1) continue;
-    const artist = mainPart.slice(0, sepIdx).trim();
-    const track = mainPart.slice(sepIdx + 3).trim();
-    if (artist && track) {
-      items.push({
-        artist,
-        track,
-        reason: reasonPart || undefined,
-      });
-    }
-  }
-  return items;
 }
 
 function daysRemaining(expiresAt: string): string {
@@ -109,10 +59,6 @@ export default function ObsessionsModal({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const [showImport, setShowImport] = useState(false);
-  const [importText, setImportText] = useState("");
-  const [importing, setImporting] = useState(false);
-
   useEffect(() => {
     if (open) {
       setSelectedTrack(preselectedTrack);
@@ -121,7 +67,6 @@ export default function ObsessionsModal({
       setResults([]);
       setError("");
       setSuccess("");
-      setShowImport(false);
     }
   }, [open, preselectedTrack?.id]);
 
@@ -183,36 +128,6 @@ export default function ObsessionsModal({
     }
   };
 
-  const handleImport = async () => {
-    setError("");
-    setSuccess("");
-    const items = parseImportedObsessions(importText);
-    if (items.length === 0) {
-      setError(
-        'No valid entries found. Use "Artist - Track" per line (optional "| reason") or JSON.',
-      );
-      return;
-    }
-    setImporting(true);
-    try {
-      const r = await importObsessions(items);
-      if (!r.ok) {
-        const d = await r.json().catch(() => ({}));
-        setError(d.error || "Import failed");
-      } else {
-        const d = await r.json();
-        setSuccess(`Imported ${d.imported} obsession${d.imported === 1 ? "" : "s"}`);
-        setImportText("");
-        setShowImport(false);
-        refresh();
-      }
-    } catch (e: any) {
-      setError(String(e));
-    } finally {
-      setImporting(false);
-    }
-  };
-
   const current = data?.current || null;
   const pastItems = (data?.items || []).filter(
     (item) => !current || item.id !== current.id,
@@ -222,23 +137,11 @@ export default function ObsessionsModal({
     <Modal isOpen={open} onClose={() => setOpen(false)} maxW={640}>
       <div className="flex flex-col gap-5 max-h-[82vh] overflow-y-auto pr-1">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Flame size={20} className="text-(--color-primary)" />
-            <h3 className="header-font text-lg font-semibold tracking-wide">
-              Obsessions
-            </h3>
-          </div>
-          {user && (
-            <button
-              type="button"
-              onClick={() => setShowImport((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-(--border-radius) border border-(--color-bg-tertiary) text-(--color-fg-secondary) hover:text-(--color-fg) hover:border-(--color-primary) transition-colors hover:cursor-pointer"
-            >
-              <Upload size={12} />
-              Import
-            </button>
-          )}
+        <div className="flex items-center gap-2">
+          <Flame size={20} className="text-(--color-primary)" />
+          <h3 className="header-font text-lg font-semibold tracking-wide">
+            Obsessions
+          </h3>
         </div>
 
         {/* Current Obsession */}
@@ -288,42 +191,6 @@ export default function ObsessionsModal({
                   </p>
                 )}
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* Import Panel */}
-        {user && showImport && (
-          <div className="flex flex-col gap-2.5 p-3.5 rounded-(--border-radius) bg-(--color-bg) border border-(--color-bg-tertiary)">
-            <div className="flex items-center justify-between">
-              <span className="text-xs uppercase tracking-wider text-(--color-fg-secondary)">
-                Import Obsessions (Last.fm / Text / JSON)
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowImport(false)}
-                className="text-(--color-fg-secondary) hover:text-(--color-fg) hover:cursor-pointer"
-              >
-                <X size={14} />
-              </button>
-            </div>
-            <textarea
-              rows={4}
-              placeholder={
-                "One per line:\nArtist Name - Track Title | optional reason\n\nOr paste a JSON array of { artist, track, reason, created_at }"
-              }
-              className="w-full fg bg-(--color-bg-secondary) rounded-(--border-radius) p-2.5 text-xs border border-(--color-bg-tertiary) focus:border-(--color-primary) outline-none resize-y font-mono"
-              value={importText}
-              onChange={(e) => setImportText(e.target.value)}
-            />
-            <div className="flex justify-end">
-              <AsyncButton
-                loading={importing}
-                disabled={!importText.trim()}
-                onClick={handleImport}
-              >
-                Import Obsessions
-              </AsyncButton>
             </div>
           </div>
         )}
