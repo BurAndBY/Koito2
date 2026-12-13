@@ -110,6 +110,14 @@ type ExportStore interface {
 	GetExportPage(ctx context.Context, opts GetExportPageOpts) ([]*ExportItem, error)
 }
 
+type ObsessionStore interface {
+	GetCurrentObsession(ctx context.Context) (*models.Obsession, error)
+	GetObsessions(ctx context.Context, limit, offset int) ([]*models.Obsession, int64, error)
+	SetObsession(ctx context.Context, opts SetObsessionOpts) (*models.Obsession, error)
+	ClearCurrentObsession(ctx context.Context) error
+	DeleteObsession(ctx context.Context, id int32) error
+}
+
 type DB interface {
 	ArtistStore
 	AlbumStore
@@ -118,6 +126,7 @@ type DB interface {
 	UserStore
 	ImageStore
 	ExportStore
+	ObsessionStore
 	Ping(ctx context.Context) error
 	Close(ctx context.Context)
 	PurgeAllData(ctx context.Context) error

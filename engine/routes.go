@@ -68,6 +68,8 @@ func bindRoutes(
 			r.Get("/search", handlers.SearchHandler(db))
 			r.Get("/summary", handlers.SummaryHandler(db))
 			r.Get("/account", handlers.GetAccountHandler(db))
+			r.Get("/obsessions", handlers.GetObsessionsHandler(db))
+			r.Get("/obsessions/current", handlers.GetCurrentObsessionHandler(db))
 		})
 		r.Post("/logout", handlers.LogoutHandler(db))
 		if !cfg.RateLimitDisabled() {
@@ -118,6 +120,11 @@ func bindRoutes(
 			r.Delete("/user/banner", handlers.DeleteUserBannerHandler(db))
 
 			r.Get("/export", handlers.ExportHandler(db))
+
+			r.Post("/obsessions", handlers.SetObsessionHandler(db))
+			r.Post("/obsessions/import", handlers.ImportObsessionsHandler(db, mbz))
+			r.Delete("/obsessions/current", handlers.ClearCurrentObsessionHandler(db))
+			r.Delete("/obsessions/{id}", handlers.DeleteObsessionHandler(db))
 
 			// Admin-only actions (global catalog management & server-wide data purge)
 			r.Group(func(r chi.Router) {
