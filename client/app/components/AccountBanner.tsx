@@ -89,9 +89,9 @@ export default function AccountBanner() {
 
       {/* Foreground Content */}
       <div className="relative z-10 max-w-6xl mx-auto px-5 sm:px-10 pt-8 pb-10 sm:pt-10 sm:pb-12">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           {/* Left: Avatar + Name + Bio */}
-          <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+          <div className="flex items-center gap-4 sm:gap-5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => (user ? setEditOpen(true) : setAuthOpen(true))}
@@ -118,29 +118,29 @@ export default function AccountBanner() {
               )}
             </button>
 
-            <div className="flex flex-col justify-center min-w-0">
+            <div className="flex flex-col justify-center min-w-0 flex-1 overflow-hidden">
               <h2 className="header-font text-2xl sm:text-4xl font-bold leading-tight truncate text-(--color-fg)">
                 {displayName}
               </h2>
-              <div className="flex flex-col text-xs text-(--color-fg-tertiary) mt-0.5 leading-snug">
+              <div className="flex flex-col text-xs text-(--color-fg-tertiary) mt-0.5 leading-snug min-w-0">
                 {username && <span className="truncate">@{username}</span>}
                 {scrobblingSince && (
-                  <span className="whitespace-nowrap">
+                  <span className="truncate">
                     scrobbling since {scrobblingSince}
                   </span>
                 )}
               </div>
               {profile?.bio && (
-                <p className="text-sm text-(--color-fg) font-normal mt-2 pl-2.5 border-l-2 border-(--color-primary)/70 line-clamp-2 max-w-md leading-snug">
+                <p className="text-sm text-(--color-fg) font-normal mt-2 pl-2.5 border-l-2 border-(--color-primary)/70 line-clamp-2 max-w-md leading-snug break-words">
                   {profile.bio}
                 </p>
               )}
             </div>
           </div>
 
-          {/* Right: Last.fm-style Scrobbles, Artists, Top Track all on one centered row */}
-          <div className="flex flex-wrap lg:flex-nowrap items-center gap-6 sm:gap-8 shrink-0">
-            <div className="flex items-center gap-6 sm:gap-8 shrink-0">
+          {/* Right: Last.fm-style Scrobbles, Artists, Top Track */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-5 sm:gap-7 w-full lg:w-auto shrink-0">
+            <div className="flex items-center gap-5 sm:gap-7 shrink-0">
               <div className="flex flex-col">
                 <span className="text-[11px] uppercase tracking-wider text-(--color-fg-secondary)">
                   Scrobbles
@@ -163,7 +163,7 @@ export default function AccountBanner() {
             {topTrack && (
               <Link
                 to={`/track/${topTrack.id}`}
-                className="flex items-center gap-3 px-3 py-2 rounded-(--border-radius) bg-(--color-bg-secondary)/75 backdrop-blur-sm border border-(--color-bg-tertiary) hover:border-(--color-primary) transition-colors max-w-[270px] sm:max-w-[300px] group"
+                className="flex items-center gap-3 px-3 py-2 rounded-(--border-radius) bg-(--color-bg-secondary)/75 backdrop-blur-sm border border-(--color-bg-tertiary) hover:border-(--color-primary) transition-colors max-w-[260px] xl:max-w-[300px] min-w-0 group"
               >
                 {topTrack.image?.small ? (
                   <img
