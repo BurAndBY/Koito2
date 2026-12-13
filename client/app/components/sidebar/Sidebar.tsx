@@ -1,10 +1,13 @@
-import { ExternalLink, History, Home, Info } from "lucide-react";
+import { ExternalLink, Flame, History, Home, Info } from "lucide-react";
+import { useState } from "react";
 import SidebarSearch from "./SidebarSearch";
 import SidebarItem from "./SidebarItem";
 import SidebarSettings from "./SidebarSettings";
+import ObsessionsModal from "../modals/ObsessionsModal";
 
 export default function Sidebar() {
   const iconSize = 18;
+  const [obsessionsOpen, setObsessionsOpen] = useState(false);
 
   return (
     <div
@@ -52,6 +55,19 @@ export default function Sidebar() {
           modal={<></>}
         >
           <History size={iconSize} />
+        </SidebarItem>
+        <SidebarItem
+          space={10}
+          name="Obsessions"
+          onClick={() => setObsessionsOpen(true)}
+          modal={
+            <ObsessionsModal
+              open={obsessionsOpen}
+              setOpen={setObsessionsOpen}
+            />
+          }
+        >
+          <Flame size={iconSize} />
         </SidebarItem>
       </div>
       <div className="flex gap-4 sm:flex-col">
