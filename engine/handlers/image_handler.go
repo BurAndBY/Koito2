@@ -66,15 +66,21 @@ func imageHandlerRedownload(w http.ResponseWriter, r *http.Request, l *zerolog.L
 		return nil, err
 	} else {
 		_, err, _ = downloadGroup.Do(imgid.String(), func() (any, error) {
-			if err := imagecache.DownloadImage(imgid, src); err != nil {
-				l.Err(err).Msg("ImageHandler: Failed to redownload missing image")
-				imageSize, err := imagecache.ParseImageSize(filename)
-				if err != nil {
+			imageSize, parseErr := imagecache.ParseImageSize(filename)
+			var dlErr error
+			if parseErr == nil && imageSize == imagecache.ImageSizeBanner {
+				dlErr = imagecache.DownloadBannerImage(imgid, src)
+			} else {
+				dlErr = imagecache.DownloadImage(imgid, src)
+			}
+			if dlErr != nil {
+				l.Err(dlErr).Msg("ImageHandler: Failed to redownload missing image")
+				if parseErr != nil {
 					http.NotFound(w, r)
-					return nil, err
+					return nil, dlErr
 				}
 				serveDefaultImage(w, imageSize)
-				return nil, err
+				return nil, dlErr
 			}
 			return nil, nil
 		})

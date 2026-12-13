@@ -17,33 +17,35 @@ func (s *Sqlite) GetInterest(ctx context.Context, opts db.GetInterestOpts) ([]db
 		return nil, errors.New("GetInterest: bucket count must be provided")
 	}
 
+	ufL, uargs := userFilter(ctx, "l.user_id")
+	uf, _ := userFilter(ctx, "user_id")
 	var query string
-	var arg any
+	var args []any
 	switch {
 	case opts.ArtistID != 0:
 		query = `
 			SELECT l.listened_at FROM listens l
 			JOIN tracks t ON t.id = l.track_id
 			JOIN artist_tracks at2 ON at2.track_id = t.id
-			WHERE at2.artist_id = ?
+			WHERE at2.artist_id = ?` + ufL + `
 			ORDER BY l.listened_at`
-		arg = opts.ArtistID
+		args = append([]any{opts.ArtistID}, uargs...)
 	case opts.AlbumID != 0:
 		query = `
 			SELECT l.listened_at FROM listens l
 			JOIN tracks t ON t.id = l.track_id
-			WHERE t.release_id = ?
+			WHERE t.release_id = ?` + ufL + `
 			ORDER BY l.listened_at`
-		arg = opts.AlbumID
+		args = append([]any{opts.AlbumID}, uargs...)
 	case opts.TrackID != 0:
 		query = `
-			SELECT listened_at FROM listens WHERE track_id = ? ORDER BY listened_at`
-		arg = opts.TrackID
+			SELECT listened_at FROM listens WHERE track_id = ?` + uf + ` ORDER BY listened_at`
+		args = append([]any{opts.TrackID}, uargs...)
 	default:
 		return nil, errors.New("GetInterest: artist id, album id, or track id must be provided")
 	}
 
-	rows, err := s.db.QueryContext(ctx, query, arg)
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("GetInterest: query: %w", err)
 	}

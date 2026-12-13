@@ -108,9 +108,20 @@ type UpdateAlbumOpts struct {
 }
 
 type UpdateUserOpts struct {
-	ID       int32
-	Username string
-	Password string
+	ID             int32
+	Username       string
+	Password       string
+	DisplayName    *string
+	Bio            *string
+	AvatarImage    *uuid.UUID
+	AvatarImageSrc string
+	ClearAvatar    bool
+	BannerImage    *uuid.UUID
+	BannerImageSrc string
+	ClearBanner    bool
+	BannerPosX     *float64
+	BannerPosY     *float64
+	BannerZoom     *float64
 }
 
 type AddArtistsToAlbumOpts struct {

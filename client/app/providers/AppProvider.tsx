@@ -9,6 +9,7 @@ function isNewerVersion(current: string, latest: string): boolean {
 
 interface AppContextType {
   user: User | null | undefined;
+  account: User | null;
   configurableHomeActivity: boolean;
   homeItems: number;
   defaultTheme: string;
@@ -18,6 +19,7 @@ interface AppContextType {
   setConfigurableHomeActivity: (value: boolean) => void;
   setHomeItems: (value: number) => void;
   setUsername: (value: string) => void;
+  refreshAccount: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -32,6 +34,7 @@ export const useAppContext = () => {
 
 export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [account, setAccount] = useState<User | null>(null);
   const [defaultTheme, setDefaultTheme] = useState<string | undefined>(
     undefined,
   );
@@ -39,11 +42,30 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     useState<boolean>(false);
   const [homeItems, setHomeItems] = useState<number>(0);
 
-  const setUsername = (value: string) => {
-    if (!user) {
-      return;
+  const refreshAccount = async () => {
+    try {
+      const [userRes, accountRes] = await Promise.all([
+        fetch("/apis/web/v1/user").then((r) => r.json()).catch(() => null),
+        fetch("/apis/web/v1/account").then((r) => r.json()).catch(() => null),
+      ]);
+      if (userRes && !userRes.error) {
+        setUser(userRes);
+      }
+      if (accountRes && !accountRes.error) {
+        setAccount(accountRes);
+      }
+    } catch {
+      // ignore
     }
-    setUser({ ...user, username: value });
+  };
+
+  const setUsername = (value: string) => {
+    if (user) {
+      setUser({ ...user, username: value });
+    }
+    if (account) {
+      setAccount({ ...account, username: value });
+    }
   };
 
   const currentVersion = import.meta.env.VITE_KOITO_VERSION || pkg.version;
@@ -58,6 +80,13 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         data.error ? setUser(null) : setUser(data);
       })
       .catch(() => setUser(null));
+
+    fetch("/apis/web/v1/account")
+      .then((res) => res.json())
+      .then((data) => {
+        data.error ? setAccount(null) : setAccount(data);
+      })
+      .catch(() => setAccount(null));
 
     setConfigurableHomeActivity(true);
     setHomeItems(12);
@@ -97,6 +126,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
   const contextValue: AppContextType = {
     user,
+    account,
     configurableHomeActivity,
     homeItems,
     defaultTheme,
@@ -106,6 +136,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setConfigurableHomeActivity,
     setHomeItems,
     setUsername,
+    refreshAccount,
   };
 
   return (

@@ -3,6 +3,9 @@ import { useState } from "react";
 import { AsyncButton } from "../AsyncButton";
 import { useAppContext } from "~/providers/AppProvider";
 import SubHeader from "../primitives/SubHeader";
+import AccountProfileModal from "./AccountProfileModal";
+import { Modal } from "./Modal";
+import LoginForm from "./LoginForm";
 
 export default function Account() {
   const [username, setUsername] = useState("");
@@ -11,6 +14,8 @@ export default function Account() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [createAccountOpen, setCreateAccountOpen] = useState(false);
   const { user, setUsername: setCtxUsername } = useAppContext();
 
   const logoutHandler = () => {
@@ -62,10 +67,35 @@ export default function Account() {
           <p>
             You're logged in as <strong>{user?.username}</strong>
           </p>
-          <AsyncButton loading={loading} onClick={logoutHandler}>
-            Logout
-          </AsyncButton>
+          <div className="flex flex-wrap justify-center gap-3">
+            <AsyncButton
+              loading={false}
+              onClick={() => setProfileModalOpen(true)}
+            >
+              Customize Avatar & Banner
+            </AsyncButton>
+            <AsyncButton
+              loading={false}
+              onClick={() => setCreateAccountOpen(true)}
+            >
+              Create Account
+            </AsyncButton>
+            <AsyncButton loading={loading} onClick={logoutHandler}>
+              Logout
+            </AsyncButton>
+          </div>
         </div>
+        <AccountProfileModal
+          open={profileModalOpen}
+          setOpen={setProfileModalOpen}
+        />
+        <Modal
+          isOpen={createAccountOpen}
+          onClose={() => setCreateAccountOpen(false)}
+          maxW={460}
+        >
+          <LoginForm initialMode="register" />
+        </Modal>
         <SubHeader>Update User</SubHeader>
         <form
           action="#"

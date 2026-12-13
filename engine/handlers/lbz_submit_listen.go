@@ -227,7 +227,8 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 				SkipSaveListen:     req.ListenType == ListenTypePlayingNow,
 			}
 
-			_, err, shared := sfGroup.Do(buildCaolescingKey(payload), func() (interface{}, error) {
+			coalesceKey := fmt.Sprintf("u%d_%s", u.ID, buildCaolescingKey(payload))
+			_, err, shared := sfGroup.Do(coalesceKey, func() (interface{}, error) {
 				return 0, catalog.SubmitListen(r.Context(), store, opts)
 			})
 			if shared {

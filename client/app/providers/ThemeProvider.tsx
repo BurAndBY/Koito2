@@ -38,8 +38,8 @@ function clearCustomThemeVars() {
   }
 }
 
-function getStoredCustomTheme(): Theme | undefined {
-  const themeStr = localStorage.getItem("custom-theme");
+function getStoredCustomTheme(key: string): Theme | undefined {
+  const themeStr = localStorage.getItem(key);
   if (!themeStr) return undefined;
   try {
     const parsed = JSON.parse(themeStr);
@@ -51,17 +51,21 @@ function getStoredCustomTheme(): Theme | undefined {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  let defaultTheme = useAppContext().defaultTheme;
-  let initialTheme = localStorage.getItem("theme") ?? defaultTheme;
+  const { defaultTheme, user } = useAppContext();
+  const themeKey = user ? `theme_u${user.id}` : "theme";
+  const customThemeKey = user ? `custom-theme_u${user.id}` : "custom-theme";
+
+  const initialTheme = localStorage.getItem(themeKey) ?? defaultTheme;
   //keep a saved custom theme on reload instead of falling back to the default
   const hasCustomTheme =
-    initialTheme === "custom" && getStoredCustomTheme() !== undefined;
+    initialTheme === "custom" &&
+    getStoredCustomTheme(customThemeKey) !== undefined;
   const [themeName, setThemeName] = useState(
     themes[initialTheme] || hasCustomTheme ? initialTheme : defaultTheme,
   );
   const [currentTheme, setCurrentTheme] = useState<Theme>(() => {
     if (initialTheme === "custom") {
-      const customTheme = getStoredCustomTheme();
+      const customTheme = getStoredCustomTheme(customThemeKey);
       return customTheme || themes[defaultTheme];
     }
     return themes[initialTheme] || themes[defaultTheme];
@@ -70,7 +74,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setTheme = (newThemeName: string) => {
     setThemeName(newThemeName);
     if (newThemeName === "custom") {
-      const customTheme = getStoredCustomTheme();
+      const customTheme = getStoredCustomTheme(customThemeKey);
       if (customTheme) {
         setCurrentTheme(customTheme);
       } else {
@@ -81,7 +85,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } else {
       const foundTheme = themes[newThemeName];
       if (foundTheme) {
-        localStorage.setItem("theme", newThemeName);
+        localStorage.setItem(themeKey, newThemeName);
         setCurrentTheme(foundTheme);
       } else {
         setTheme(defaultTheme);
@@ -91,20 +95,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const resetTheme = () => {
     setThemeName(defaultTheme);
-    localStorage.removeItem("theme");
+    localStorage.removeItem(themeKey);
     setCurrentTheme(themes[defaultTheme]);
   };
 
-  const setCustomTheme = useCallback((customTheme: Theme) => {
-    localStorage.setItem("custom-theme", JSON.stringify(customTheme));
-    applyCustomThemeVars(customTheme);
-    setThemeName("custom");
-    localStorage.setItem("theme", "custom");
-    setCurrentTheme(customTheme);
-  }, []);
+  const setCustomTheme = useCallback(
+    (customTheme: Theme) => {
+      localStorage.setItem(customThemeKey, JSON.stringify(customTheme));
+      applyCustomThemeVars(customTheme);
+      setThemeName("custom");
+      localStorage.setItem(themeKey, "custom");
+      setCurrentTheme(customTheme);
+    },
+    [themeKey, customThemeKey],
+  );
 
   const getCustomTheme = (): Theme | undefined => {
-    return getStoredCustomTheme();
+    return getStoredCustomTheme(customThemeKey);
   };
 
   useEffect(() => {

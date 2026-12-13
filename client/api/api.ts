@@ -132,6 +132,25 @@ function login(
     },
   });
 }
+function register(
+  username: string,
+  password: string,
+  displayName: string,
+  remember: boolean,
+): Promise<Response> {
+  return fetch(`/apis/web/v1/register`, {
+    method: "POST",
+    body: JSON.stringify({
+      username: username,
+      password: password,
+      display_name: displayName,
+      remember_me: remember,
+    }),
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
+}
 function logout(): Promise<Response> {
   return fetch(`/apis/web/v1/logout`, {
     method: "POST",
@@ -288,6 +307,53 @@ async function getRewindStats(args: timeframe): Promise<RewindStats> {
   return handleJson<RewindStats>(r);
 }
 
+async function getAccount(): Promise<User> {
+  const r = await fetch(`/apis/web/v1/account`);
+  return handleJson<User>(r);
+}
+
+function updateUserProfile(opts: {
+  username?: string;
+  password?: string;
+  display_name?: string;
+  bio?: string;
+  banner_pos_x?: number;
+  banner_pos_y?: number;
+  banner_zoom?: number;
+}): Promise<Response> {
+  return fetch(`/apis/web/v1/user`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(opts),
+  });
+}
+
+function uploadAvatar(form: FormData): Promise<Response> {
+  return fetch(`/apis/web/v1/user/avatar`, {
+    method: "PATCH",
+    body: form,
+  });
+}
+
+function deleteAvatar(): Promise<Response> {
+  return fetch(`/apis/web/v1/user/avatar`, {
+    method: "DELETE",
+  });
+}
+
+function uploadBanner(form: FormData): Promise<Response> {
+  return fetch(`/apis/web/v1/user/banner`, {
+    method: "PATCH",
+    body: form,
+  });
+}
+
+function deleteBanner(): Promise<Response> {
+  return fetch(`/apis/web/v1/user/banner`, {
+    method: "DELETE",
+  });
+}
+
 export {
   getTopAlbums,
   search,
@@ -297,10 +363,17 @@ export {
   mergeArtists,
   imageUrl,
   login,
+  register,
   logout,
   getCfg,
+  getAccount,
   deleteItem,
   updateUser,
+  updateUserProfile,
+  uploadAvatar,
+  deleteAvatar,
+  uploadBanner,
+  deleteBanner,
   getAliases,
   createAlias,
   deleteAlias,
@@ -423,6 +496,13 @@ type SearchResponse = {
 type User = {
   id: number;
   username: string;
+  display_name: string;
+  bio: string;
+  avatar: ImageList;
+  banner: string;
+  banner_pos_x: number;
+  banner_pos_y: number;
+  banner_zoom: number;
   role: "user" | "admin";
 };
 type ApiKey = {

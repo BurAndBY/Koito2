@@ -23,9 +23,13 @@ func SummaryHandler(store summaryHandlerStore) http.HandlerFunc {
 		l.Debug().Msg("SummaryHandler: Received request to retrieve summary")
 		timeframe := TimeframeFromRequest(r)
 
-		summary, err := summary.GenerateSummary(ctx, store, 1, timeframe, "")
+		uid := db.UserIDFromContext(ctx)
+		if uid == 0 {
+			uid = 1
+		}
+		summary, err := summary.GenerateSummary(ctx, store, uid, timeframe, "")
 		if err != nil {
-			l.Err(err).Int("userid", 1).Any("timeframe", timeframe).Msgf("SummaryHandler: Failed to generate summary")
+			l.Err(err).Int32("userid", uid).Any("timeframe", timeframe).Msgf("SummaryHandler: Failed to generate summary")
 			utils.WriteError(w, "failed to generate summary", http.StatusInternalServerError)
 			return
 		}

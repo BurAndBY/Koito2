@@ -67,6 +67,7 @@ func bindRoutes(
 			r.Get("/stats", handlers.StatsHandler(db))
 			r.Get("/search", handlers.SearchHandler(db))
 			r.Get("/summary", handlers.SummaryHandler(db))
+			r.Get("/account", handlers.GetAccountHandler(db))
 		})
 		r.Post("/logout", handlers.LogoutHandler(db))
 		if !cfg.RateLimitDisabled() {
@@ -77,8 +78,16 @@ func bindRoutes(
 					http.Error(w, `{"error":"too many requests"}`, http.StatusTooManyRequests)
 				}),
 			)).Post("/login", handlers.LoginHandler(db))
+			r.With(httprate.Limit(
+				10,
+				time.Minute,
+				httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
+					http.Error(w, `{"error":"too many requests"}`, http.StatusTooManyRequests)
+				}),
+			)).Post("/register", handlers.RegisterHandler(db))
 		} else {
 			r.Post("/login", handlers.LoginHandler(db))
+			r.Post("/register", handlers.RegisterHandler(db))
 		}
 
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -92,33 +101,7 @@ func bindRoutes(
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.Authenticate(db, middleware.AuthModeSessionOrAPIKey))
 
-			r.Delete("/artist/{id}", handlers.DeleteArtistHandler(db))
-			r.Delete("/artist/{id}/aliases", handlers.DeleteArtistAliasHandler(db))
-			r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(db))
-			r.Post("/artist/{id}/aliases", handlers.CreateArtistAliasHandler(db))
-			r.Patch("/artist/{id}", handlers.UpdateArtistHandler(db))
-			r.Patch("/artist/{id}/image", handlers.ReplaceArtistImageHandler(db))
-			r.Patch("/artist/{id}/aliases/primary", handlers.SetPrimaryArtistAliasHandler(db))
-
-			r.Delete("/album/{id}", handlers.DeleteAlbumHandler(db))
-			r.Delete("/album/{id}/aliases", handlers.DeleteAlbumAliasHandler(db))
-			r.Post("/album/{id}/merge", handlers.MergeAlbumsHandler(db))
-			r.Post("/album/{id}/aliases", handlers.CreateAlbumAliasHandler(db))
-			r.Patch("/album/{id}", handlers.UpdateAlbumHandler(db))
-			r.Patch("/album/{id}/image", handlers.ReplaceAlbumImageHandler(db))
-			r.Patch("/album/{id}/aliases/primary", handlers.SetPrimaryAlbumAliasHandler(db))
-			r.Patch("/album/{id}/artists/{artist_id}", handlers.SetPrimaryAlbumArtistHandler(db))
-
-			r.Delete("/track/{id}", handlers.DeleteTrackHandler(db))
-			r.Delete("/track/{id}/aliases", handlers.DeleteTrackAliasHandler(db))
-			r.Delete("/track/{id}/artists/{artist_id}", handlers.DeleteTrackArtistHandler(db))
-			r.Post("/track/{id}/merge", handlers.MergeTracksHandler(db))
-			r.Post("/track/{id}/aliases", handlers.CreateTrackAliasHandler(db))
-			r.Post("/track/{id}/artists", handlers.AddTrackArtistsHandler(db))
-			r.Patch("/track/{id}", handlers.UpdateTrackHandler(db))
-			r.Patch("/track/{id}/aliases/primary", handlers.SetPrimaryTrackAliasHandler(db))
-			r.Patch("/track/{id}/artists/{artist_id}", handlers.SetPrimaryTrackArtistHandler(db))
-
+			// Per-user actions (available to any authenticated account)
 			r.Post("/listens", handlers.SubmitListenWithIDHandler(db))
 			r.Delete("/listens", handlers.DeleteListenHandler(db))
 
@@ -129,9 +112,46 @@ func bindRoutes(
 
 			r.Get("/user", handlers.MeHandler())
 			r.Patch("/user", handlers.UpdateUserHandler(db))
+			r.Patch("/user/avatar", handlers.ReplaceUserAvatarHandler(db))
+			r.Delete("/user/avatar", handlers.DeleteUserAvatarHandler(db))
+			r.Patch("/user/banner", handlers.ReplaceUserBannerHandler(db))
+			r.Delete("/user/banner", handlers.DeleteUserBannerHandler(db))
 
 			r.Get("/export", handlers.ExportHandler(db))
-			r.Delete("/data", handlers.PurgeAllDataHandler(db))
+
+			// Admin-only actions (global catalog management & server-wide data purge)
+			r.Group(func(r chi.Router) {
+				r.Use(middleware.RequireAdmin())
+
+				r.Delete("/artist/{id}", handlers.DeleteArtistHandler(db))
+				r.Delete("/artist/{id}/aliases", handlers.DeleteArtistAliasHandler(db))
+				r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(db))
+				r.Post("/artist/{id}/aliases", handlers.CreateArtistAliasHandler(db))
+				r.Patch("/artist/{id}", handlers.UpdateArtistHandler(db))
+				r.Patch("/artist/{id}/image", handlers.ReplaceArtistImageHandler(db))
+				r.Patch("/artist/{id}/aliases/primary", handlers.SetPrimaryArtistAliasHandler(db))
+
+				r.Delete("/album/{id}", handlers.DeleteAlbumHandler(db))
+				r.Delete("/album/{id}/aliases", handlers.DeleteAlbumAliasHandler(db))
+				r.Post("/album/{id}/merge", handlers.MergeAlbumsHandler(db))
+				r.Post("/album/{id}/aliases", handlers.CreateAlbumAliasHandler(db))
+				r.Patch("/album/{id}", handlers.UpdateAlbumHandler(db))
+				r.Patch("/album/{id}/image", handlers.ReplaceAlbumImageHandler(db))
+				r.Patch("/album/{id}/aliases/primary", handlers.SetPrimaryAlbumAliasHandler(db))
+				r.Patch("/album/{id}/artists/{artist_id}", handlers.SetPrimaryAlbumArtistHandler(db))
+
+				r.Delete("/track/{id}", handlers.DeleteTrackHandler(db))
+				r.Delete("/track/{id}/aliases", handlers.DeleteTrackAliasHandler(db))
+				r.Delete("/track/{id}/artists/{artist_id}", handlers.DeleteTrackArtistHandler(db))
+				r.Post("/track/{id}/merge", handlers.MergeTracksHandler(db))
+				r.Post("/track/{id}/aliases", handlers.CreateTrackAliasHandler(db))
+				r.Post("/track/{id}/artists", handlers.AddTrackArtistsHandler(db))
+				r.Patch("/track/{id}", handlers.UpdateTrackHandler(db))
+				r.Patch("/track/{id}/aliases/primary", handlers.SetPrimaryTrackAliasHandler(db))
+				r.Patch("/track/{id}/artists/{artist_id}", handlers.SetPrimaryTrackArtistHandler(db))
+
+				r.Delete("/data", handlers.PurgeAllDataHandler(db))
+			})
 		})
 	})
 
