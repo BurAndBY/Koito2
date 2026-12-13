@@ -354,6 +354,39 @@ function deleteBanner(): Promise<Response> {
   });
 }
 
+async function getObsessions(): Promise<ObsessionsResponse> {
+  const r = await fetch(`/apis/web/v1/obsessions`);
+  return handleJson<ObsessionsResponse>(r);
+}
+
+function setObsession(trackId: number, reason: string): Promise<Response> {
+  return fetch(`/apis/web/v1/obsessions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ track_id: trackId, reason }),
+  });
+}
+
+function clearCurrentObsession(): Promise<Response> {
+  return fetch(`/apis/web/v1/obsessions/current`, {
+    method: "DELETE",
+  });
+}
+
+function deleteObsession(id: number): Promise<Response> {
+  return fetch(`/apis/web/v1/obsessions/${id}`, {
+    method: "DELETE",
+  });
+}
+
+function importObsessions(items: ImportObsessionItem[]): Promise<Response> {
+  return fetch(`/apis/web/v1/obsessions/import`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items }),
+  });
+}
+
 export {
   getTopAlbums,
   search,
@@ -374,6 +407,11 @@ export {
   deleteAvatar,
   uploadBanner,
   deleteBanner,
+  getObsessions,
+  setObsession,
+  clearCurrentObsession,
+  deleteObsession,
+  importObsessions,
   getAliases,
   createAlias,
   deleteAlias,
@@ -517,6 +555,28 @@ type ApiError = {
 type Config = {
   default_theme: string;
 };
+type Obsession = {
+  id: number;
+  user_id: number;
+  track: SimpleTrack;
+  reason: string;
+  created_at: string;
+  expires_at: string;
+  is_active: boolean;
+};
+type ObsessionsResponse = {
+  current: Obsession | null;
+  items: Obsession[];
+  total_count: number;
+};
+type ImportObsessionItem = {
+  artist: string;
+  track: string;
+  album?: string;
+  reason?: string;
+  created_at?: number;
+  expires_at?: number;
+};
 type NowPlaying = {
   currently_playing: boolean;
   track: Track;
@@ -561,4 +621,7 @@ export type {
   Stats,
   RewindStats,
   ImageList,
+  Obsession,
+  ObsessionsResponse,
+  ImportObsessionItem,
 };

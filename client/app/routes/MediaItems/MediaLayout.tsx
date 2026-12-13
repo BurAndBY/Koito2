@@ -2,13 +2,14 @@ import React, { useEffect, useState } from "react";
 import { average } from "color.js";
 import { type ImageList, type SearchResponse } from "api/api";
 import ImageDropHandler from "~/components/ImageDropHandler";
-import { Edit, ImageIcon, Merge, Plus, Trash } from "lucide-react";
+import { Edit, Flame, ImageIcon, Merge, Plus, Trash } from "lucide-react";
 import { useAppContext } from "~/providers/AppProvider";
 import MergeModal from "~/components/modals/MergeModal";
 import ImageReplaceModal from "~/components/modals/ImageReplaceModal";
 import DeleteModal from "~/components/modals/DeleteModal";
 import EditModal from "~/components/modals/EditModal/EditModal";
 import AddListenModal from "~/components/modals/AddListenModal";
+import ObsessionsModal from "~/components/modals/ObsessionsModal";
 import MbzIcon from "~/components/icons/MbzIcon";
 import { timeListenedString } from "~/utils/utils";
 import { Link } from "react-router";
@@ -48,6 +49,7 @@ export default function MediaLayout(props: Props) {
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [addListenModalOpen, setAddListenModalOpen] = useState(false);
+  const [obsessionModalOpen, setObsessionModalOpen] = useState(false);
   const { user } = useAppContext();
   const isAdmin = user?.role === "admin";
 
@@ -167,6 +169,21 @@ export default function MediaLayout(props: Props) {
                   open={addListenModalOpen}
                   setOpen={setAddListenModalOpen}
                   trackid={props.id}
+                />
+                <button
+                  title="Set as Obsession"
+                  className="hover:cursor-pointer"
+                  onClick={() => setObsessionModalOpen(true)}
+                >
+                  <Flame
+                    size={iconSize}
+                    className="hover:stroke-(--color-primary)"
+                  />
+                </button>
+                <ObsessionsModal
+                  open={obsessionModalOpen}
+                  setOpen={setObsessionModalOpen}
+                  preselectedTrack={{ id: props.id, title: props.title }}
                 />
               </>
             )}

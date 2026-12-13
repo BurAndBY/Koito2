@@ -3,21 +3,24 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import {
   apiFetch,
+  getObsessions,
   type PaginatedResponse,
   type Ranked,
   type Stats,
   type Track,
 } from "api/api";
 import { useAppContext } from "~/providers/AppProvider";
-import { Disc3, Pencil } from "lucide-react";
+import { Disc3, Flame, Pencil } from "lucide-react";
 import AccountProfileModal from "./modals/AccountProfileModal";
 import { Modal } from "./modals/Modal";
 import LoginForm from "./modals/LoginForm";
+import ObsessionsModal from "./modals/ObsessionsModal";
 
 export default function AccountBanner() {
   const { user, account, firstActivity } = useAppContext();
   const [editOpen, setEditOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [obsessionsOpen, setObsessionsOpen] = useState(false);
 
   const profile = user || account;
 
@@ -34,6 +37,14 @@ export default function AccountBanner() {
         limit: 1,
       }),
   });
+
+  const { data: obsessionsData } = useQuery({
+    queryKey: ["obsessions"],
+    queryFn: getObsessions,
+  });
+
+  const currentObsession = obsessionsData?.current || null;
+  const totalObsessions = obsessionsData?.total_count || 0;
 
   const topTrack = topTracksData?.items?.[0]?.item;
   const displayName = profile?.display_name || profile?.username || "Koito";
@@ -160,6 +171,60 @@ export default function AccountBanner() {
               </div>
             </div>
 
+            {currentObsession ? (
+              <button
+                type="button"
+                onClick={() => setObsessionsOpen(true)}
+                title={
+                  currentObsession.reason
+                    ? `Obsession: ${currentObsession.reason}`
+                    : "View obsessions"
+                }
+                className="flex items-center gap-3 px-3 py-2 rounded-(--border-radius) bg-(--color-bg-secondary)/75 backdrop-blur-sm border border-(--color-primary)/50 hover:border-(--color-primary) transition-colors max-w-[270px] sm:max-w-[300px] text-left group hover:cursor-pointer"
+              >
+                {currentObsession.track.image?.small ? (
+                  <img
+                    src={currentObsession.track.image.small}
+                    alt={currentObsession.track.title}
+                    className="w-10 h-10 rounded-[6px] object-cover shrink-0 border border-(--color-bg-tertiary)"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-[6px] bg-(--color-bg-tertiary) flex items-center justify-center shrink-0">
+                    <Flame size={18} className="text-(--color-primary)" />
+                  </div>
+                )}
+                <div className="flex flex-col min-w-0">
+                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-(--color-primary) font-medium">
+                    <Flame size={10} />
+                    Obsession
+                  </span>
+                  <span className="text-sm font-semibold truncate text-(--color-fg) group-hover:text-(--color-primary) transition-colors">
+                    {currentObsession.track.title}
+                  </span>
+                  <span className="text-xs text-(--color-fg-secondary) truncate">
+                    {currentObsession.reason
+                      ? `“${currentObsession.reason}”`
+                      : currentObsession.track.artists
+                          ?.map((a) => a.name)
+                          .join(", ")}
+                  </span>
+                </div>
+              </button>
+            ) : (
+              (user || totalObsessions > 0) && (
+                <button
+                  type="button"
+                  onClick={() => setObsessionsOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-(--border-radius) bg-(--color-bg-secondary)/75 backdrop-blur-sm border border-(--color-bg-tertiary) text-(--color-fg-secondary) hover:text-(--color-fg) hover:border-(--color-primary) transition-colors hover:cursor-pointer"
+                >
+                  <Flame size={13} className="text-(--color-primary)" />
+                  {totalObsessions > 0
+                    ? `Obsessions (${totalObsessions})`
+                    : "Set Obsession"}
+                </button>
+              )
+            )}
+
             {topTrack && (
               <Link
                 to={`/track/${topTrack.id}`}
@@ -194,6 +259,7 @@ export default function AccountBanner() {
       </div>
 
       <AccountProfileModal open={editOpen} setOpen={setEditOpen} />
+      <ObsessionsModal open={obsessionsOpen} setOpen={setObsessionsOpen} />
       <Modal isOpen={authOpen} onClose={() => setAuthOpen(false)} maxW={460}>
         <LoginForm />
       </Modal>
