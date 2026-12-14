@@ -124,6 +124,14 @@ type UpdateUserOpts struct {
 	BannerZoom     *float64
 }
 
+type SetObsessionOpts struct {
+	UserID    int32
+	TrackID   int32
+	Reason    string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
 type AddArtistsToAlbumOpts struct {
 	AlbumID   int32
 	ArtistIDs []int32
