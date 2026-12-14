@@ -16,6 +16,7 @@ interface Props {
   artistId?: number;
   albumId?: number;
   trackId?: number;
+  username?: string;
   configurable?: boolean;
   autoAdjust?: boolean;
 }
@@ -28,6 +29,7 @@ const getActivity = (args: {
   artist_id: number;
   album_id: number;
   track_id: number;
+  user?: string;
 }) => apiFetch<ListenActivityResponse>("/apis/web/v1/listen-activity", args);
 
 const header = "Activity";
@@ -40,6 +42,7 @@ export default function ActivityGrid({
   artistId = 0,
   albumId = 0,
   trackId = 0,
+  username,
 }: Props) {
   const args = {
     step: "day",
@@ -49,6 +52,7 @@ export default function ActivityGrid({
     artist_id: artistId,
     album_id: albumId,
     track_id: trackId,
+    user: username,
   };
   const { isPending, isError, data, error } = useQuery({
     queryKey: ["listen-activity", args],

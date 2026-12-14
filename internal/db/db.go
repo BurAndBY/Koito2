@@ -88,6 +88,7 @@ type UserStore interface {
 	GetUserByUsername(ctx context.Context, username string) (*models.User, error)
 	GetUserByApiKey(ctx context.Context, key string) (*models.User, error)
 	GetAdminUser(ctx context.Context) (*models.User, error)
+	ListUsers(ctx context.Context) ([]*models.User, error)
 	GetApiKeysByUserID(ctx context.Context, id int32) ([]models.ApiKey, error)
 	SaveUser(ctx context.Context, opts SaveUserOpts) (*models.User, error)
 	SaveApiKey(ctx context.Context, opts SaveApiKeyOpts) (*models.ApiKey, error)
@@ -110,6 +111,14 @@ type ExportStore interface {
 	GetExportPage(ctx context.Context, opts GetExportPageOpts) ([]*ExportItem, error)
 }
 
+type ObsessionStore interface {
+	GetCurrentObsession(ctx context.Context) (*models.Obsession, error)
+	GetObsessions(ctx context.Context, limit, offset int) ([]*models.Obsession, int64, error)
+	SetObsession(ctx context.Context, opts SetObsessionOpts) (*models.Obsession, error)
+	ClearCurrentObsession(ctx context.Context) error
+	DeleteObsession(ctx context.Context, id int32) error
+}
+
 type DB interface {
 	ArtistStore
 	AlbumStore
@@ -118,6 +127,7 @@ type DB interface {
 	UserStore
 	ImageStore
 	ExportStore
+	ObsessionStore
 	Ping(ctx context.Context) error
 	Close(ctx context.Context)
 	PurgeAllData(ctx context.Context) error

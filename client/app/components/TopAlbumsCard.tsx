@@ -13,15 +13,21 @@ import { TopCardSkeleton } from "./skeletons/TopCardSkeleton";
 
 interface Props {
   period: string;
+  username?: string;
 }
 
-const getTopAlbums = (args: { limit: number; period: string; page: number }) =>
+const getTopAlbums = (args: {
+  limit: number;
+  period: string;
+  page: number;
+  user?: string;
+}) =>
   apiFetch<PaginatedResponse<Ranked<Album>>>("/apis/web/v1/top/albums", args);
 
-export default function TopAlbumsCard({ period }: Props) {
+export default function TopAlbumsCard({ period, username }: Props) {
   const numItems = 5;
 
-  const args = { limit: numItems, period: period, page: 0 };
+  const args = { limit: numItems, period: period, page: 0, user: username };
   const { isPending, isError, data, error } = useQuery({
     queryKey: ["top/albums", args],
     queryFn: () => getTopAlbums(args),

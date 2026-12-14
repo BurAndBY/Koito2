@@ -291,3 +291,38 @@ func (s *Sqlite) CountUsers(ctx context.Context) (int64, error) {
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&count)
 	return count, err
 }
+
+func (s *Sqlite) ListUsers(ctx context.Context) ([]*models.User, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, username, role, display_name, bio, avatar_image, banner_image, banner_pos_x, banner_pos_y, banner_zoom
+		 FROM users ORDER BY id ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("ListUsers: %w", err)
+	}
+	defer rows.Close()
+
+	var users []*models.User
+	for rows.Next() {
+		var u models.User
+		var role string
+		var avatarImg, bannerImg sql.NullString
+		if err := rows.Scan(
+			&u.ID, &u.Username, &role,
+			&u.DisplayName, &u.Bio, &avatarImg, &bannerImg,
+			&u.BannerPosX, &u.BannerPosY, &u.BannerZoom,
+		); err != nil {
+			return nil, fmt.Errorf("ListUsers: scan: %w", err)
+		}
+		u.Role = models.UserRole(role)
+		u.AvatarID = parseNullableUUID(avatarImg)
+		if u.AvatarID != nil {
+			u.Avatar = catalog.BuildImageList(u.AvatarID)
+		}
+		u.BannerID = parseNullableUUID(bannerImg)
+		if u.BannerID != nil {
+			u.Banner = fmt.Sprintf("/image/%s/banner.webp", u.BannerID.String())
+		}
+		users = append(users, &u)
+	}
+	return users, rows.Err()
+}

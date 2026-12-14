@@ -68,6 +68,7 @@ func bindRoutes(
 			r.Get("/search", handlers.SearchHandler(db))
 			r.Get("/summary", handlers.SummaryHandler(db))
 			r.Get("/account", handlers.GetAccountHandler(db))
+			r.Get("/users", handlers.ListUsersHandler(db))
 		})
 		r.Post("/logout", handlers.LogoutHandler(db))
 		if !cfg.RateLimitDisabled() {

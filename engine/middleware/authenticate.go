@@ -64,16 +64,28 @@ func Authenticate(store db.UserStore, mode AuthMode) func(http.Handler) http.Han
 						utils.WriteError(w, "unauthorized", http.StatusUnauthorized)
 						return
 					}
-				} else {
-					if user != nil {
-						ctx = context.WithValue(ctx, UserContextKey, user)
-						ctx = db.WithUserID(ctx, user.ID)
-					} else if admin, aErr := store.GetAdminUser(ctx); aErr == nil && admin != nil {
-						ctx = db.WithUserID(ctx, admin.ID)
-					}
-					next.ServeHTTP(w, r.WithContext(ctx))
-					return
 				}
+				if user != nil {
+					ctx = context.WithValue(ctx, UserContextKey, user)
+					ctx = db.WithUserID(ctx, user.ID)
+				} else if admin, aErr := store.GetAdminUser(ctx); aErr == nil && admin != nil {
+					ctx = db.WithUserID(ctx, admin.ID)
+				}
+				if targetUsername := strings.TrimSpace(r.URL.Query().Get("user")); targetUsername != "" {
+					target, tErr := store.GetUserByUsername(ctx, targetUsername)
+					if tErr != nil {
+						l.Err(tErr).Msg("failed to lookup target user")
+						utils.WriteError(w, "failed to lookup user", http.StatusInternalServerError)
+						return
+					}
+					if target == nil {
+						utils.WriteError(w, "user not found", http.StatusNotFound)
+						return
+					}
+					ctx = db.WithUserID(ctx, target.ID)
+				}
+				next.ServeHTTP(w, r.WithContext(ctx))
+				return
 			}
 
 			if err != nil {

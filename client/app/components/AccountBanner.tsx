@@ -3,10 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import {
   apiFetch,
+  getAccount,
   type PaginatedResponse,
   type Ranked,
   type Stats,
   type Track,
+  type User,
 } from "api/api";
 import { useAppContext } from "~/providers/AppProvider";
 import { Disc3, Pencil } from "lucide-react";
@@ -14,25 +16,59 @@ import AccountProfileModal from "./modals/AccountProfileModal";
 import { Modal } from "./modals/Modal";
 import LoginForm from "./modals/LoginForm";
 
-export default function AccountBanner() {
+interface Props {
+  username?: string;
+  readOnly?: boolean;
+  accountOverride?: User | null;
+}
+
+export default function AccountBanner({
+  username: targetUsername,
+  readOnly = false,
+  accountOverride,
+}: Props) {
   const { user, account, firstActivity } = useAppContext();
   const [editOpen, setEditOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
 
-  const profile = user || account;
+  const { data: fetchedAccount } = useQuery({
+    queryKey: ["account", targetUsername],
+    queryFn: () => getAccount(targetUsername),
+    enabled: Boolean(targetUsername) && accountOverride === undefined,
+  });
+
+  const profile = targetUsername
+    ? (accountOverride ?? fetchedAccount ?? null)
+    : user || account;
+  const canEdit = Boolean(user) && !readOnly && !targetUsername;
 
   const { data: stats } = useQuery({
-    queryKey: ["stats", "all_time"],
-    queryFn: () => apiFetch<Stats>("/apis/web/v1/stats", { period: "all_time" }),
+    queryKey: ["stats", "all_time", targetUsername ?? "me"],
+    queryFn: () =>
+      apiFetch<Stats>("/apis/web/v1/stats", {
+        period: "all_time",
+        user: targetUsername,
+      }),
   });
 
   const { data: topTracksData } = useQuery({
-    queryKey: ["top-tracks-banner", "all_time"],
+    queryKey: ["top-tracks-banner", "all_time", targetUsername ?? "me"],
     queryFn: () =>
       apiFetch<PaginatedResponse<Ranked<Track>>>("/apis/web/v1/top/tracks", {
         period: "all_time",
         limit: 1,
+        user: targetUsername,
       }),
+  });
+
+  const { data: targetFirstActivity } = useQuery({
+    queryKey: ["first-activity", targetUsername],
+    queryFn: () =>
+      apiFetch<{ time: string }>("/apis/web/v1/first-activity", {
+        user: targetUsername,
+      }),
+    enabled: Boolean(targetUsername),
+    retry: false,
   });
 
   const topTrack = topTracksData?.items?.[0]?.item;
@@ -45,8 +81,14 @@ export default function AccountBanner() {
   const zoom = profile?.banner_zoom ?? 100;
   const initial = displayName.charAt(0).toUpperCase();
 
-  const scrobblingSince = firstActivity
-    ? firstActivity.toLocaleDateString(undefined, {
+  const effectiveFirstActivity = targetUsername
+    ? targetFirstActivity?.time
+      ? new Date(targetFirstActivity.time)
+      : undefined
+    : firstActivity;
+
+  const scrobblingSince = effectiveFirstActivity
+    ? effectiveFirstActivity.toLocaleDateString(undefined, {
         month: "short",
         year: "numeric",
       })
@@ -94,11 +136,26 @@ export default function AccountBanner() {
           <div className="flex items-center gap-4 sm:gap-5 min-w-0 flex-1">
             <button
               type="button"
-              onClick={() => (user ? setEditOpen(true) : setAuthOpen(true))}
-              title={
-                user ? "Customize avatar & banner" : "Log in or create account"
+              disabled={readOnly}
+              onClick={() =>
+                canEdit
+                  ? setEditOpen(true)
+                  : !readOnly
+                    ? setAuthOpen(true)
+                    : undefined
               }
-              className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-2 border-(--color-bg-tertiary) bg-(--color-bg-secondary) shrink-0 shadow-lg flex items-center justify-center group hover:border-(--color-primary) hover:cursor-pointer"
+              title={
+                canEdit
+                  ? "Customize avatar & banner"
+                  : readOnly
+                    ? displayName
+                    : "Log in or create account"
+              }
+              className={`relative w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-2 border-(--color-bg-tertiary) bg-(--color-bg-secondary) shrink-0 shadow-lg flex items-center justify-center group ${
+                readOnly
+                  ? ""
+                  : "hover:border-(--color-primary) hover:cursor-pointer"
+              }`}
             >
               {avatarSrc ? (
                 <img
@@ -111,7 +168,7 @@ export default function AccountBanner() {
                   {initial}
                 </span>
               )}
-              {user && (
+              {canEdit && (
                 <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                   <Pencil size={18} className="text-white" />
                 </div>
@@ -193,10 +250,12 @@ export default function AccountBanner() {
         </div>
       </div>
 
-      <AccountProfileModal open={editOpen} setOpen={setEditOpen} />
-      <Modal isOpen={authOpen} onClose={() => setAuthOpen(false)} maxW={460}>
-        <LoginForm />
-      </Modal>
+      {canEdit && <AccountProfileModal open={editOpen} setOpen={setEditOpen} />}
+      {!readOnly && (
+        <Modal isOpen={authOpen} onClose={() => setAuthOpen(false)} maxW={460}>
+          <LoginForm />
+        </Modal>
+      )}
     </section>
   );
 }

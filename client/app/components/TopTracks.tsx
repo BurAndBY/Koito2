@@ -16,6 +16,7 @@ interface Props {
   showSeeMore?: boolean;
   artistId?: Number;
   albumId?: Number;
+  username?: string;
 }
 
 const getTopTracks = (args: {
@@ -24,6 +25,7 @@ const getTopTracks = (args: {
   artist_id?: number;
   album_id?: number;
   page: number;
+  user?: string;
 }) =>
   apiFetch<PaginatedResponse<Ranked<Track>>>("/apis/web/v1/top/tracks", args);
 
@@ -34,6 +36,7 @@ const TopTracks = (props: Props) => {
     artist_id: props.artistId as number | undefined,
     album_id: props.albumId as number | undefined,
     page: 0,
+    user: props.username,
   };
   const { isPending, isError, data, error } = useQuery({
     queryKey: ["top/tracks", args],
