@@ -17,12 +17,27 @@ import (
 	"github.com/rs/zerolog"
 )
 
-// GetAccountHandler returns the public profile for the active account (the logged-in user if
-// authenticated, otherwise the primary admin account).
+// GetAccountHandler returns the public profile for the requested ?user=<username>,
+// or the active account (logged-in user if authenticated, otherwise the primary admin account).
 func GetAccountHandler(store db.UserStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
+
+		if targetUsername := strings.TrimSpace(r.URL.Query().Get("user")); targetUsername != "" {
+			target, err := store.GetUserByUsername(ctx, targetUsername)
+			if err != nil {
+				l.Error().Err(err).Msg("GetAccountHandler: Failed to fetch requested user")
+				utils.WriteError(w, "failed to load account", http.StatusInternalServerError)
+				return
+			}
+			if target == nil {
+				utils.WriteError(w, "account not found", http.StatusNotFound)
+				return
+			}
+			utils.WriteJSON(w, http.StatusOK, target)
+			return
+		}
 
 		user := middleware.GetUserFromContext(ctx)
 		if user == nil {
@@ -49,6 +64,22 @@ func GetAccountHandler(store db.UserStore) http.HandlerFunc {
 		}
 
 		utils.WriteJSON(w, http.StatusOK, user)
+	}
+}
+
+// ListUsersHandler returns all public user profiles for browsing.
+func ListUsersHandler(store db.UserStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		l := logger.FromContext(ctx)
+
+		users, err := store.ListUsers(ctx)
+		if err != nil {
+			l.Error().Err(err).Msg("ListUsersHandler: Failed to list users")
+			utils.WriteError(w, "failed to list users", http.StatusInternalServerError)
+			return
+		}
+		utils.WriteJSON(w, http.StatusOK, users)
 	}
 }
 

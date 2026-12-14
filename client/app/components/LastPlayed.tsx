@@ -16,6 +16,8 @@ interface Props {
   artistId?: Number;
   albumId?: Number;
   trackId?: number;
+  username?: string;
+  readOnly?: boolean;
   hideArtists?: boolean;
   showNowPlaying?: boolean;
   showSeeMore?: boolean;
@@ -28,9 +30,11 @@ const getLastListens = (args: {
   album_id?: number;
   track_id?: number;
   page: number;
+  user?: string;
 }) => apiFetch<PaginatedResponse<Listen>>("/apis/web/v1/listens", args);
 
-const getNowPlaying = () => apiFetch<NowPlaying>("/apis/web/v1/now-playing");
+const getNowPlaying = (user?: string) =>
+  apiFetch<NowPlaying>("/apis/web/v1/now-playing", user ? { user } : undefined);
 
 const sizeClasses = "w-full max-w-[750px] lg:max-w-[1200px]";
 
@@ -42,14 +46,15 @@ export default function LastPlays(props: Props) {
     album_id: props.albumId as number | undefined,
     track_id: props.trackId,
     page: 0,
+    user: props.username,
   };
   const { isPending, isError, data, error } = useQuery({
     queryKey: ["last-listens", args],
     queryFn: () => getLastListens(args),
   });
   const { data: npData } = useQuery({
-    queryKey: ["now-playing"],
-    queryFn: () => getNowPlaying(),
+    queryKey: ["now-playing", props.username ?? "me"],
+    queryFn: () => getNowPlaying(props.username),
   });
 
   const header = "Last played";
@@ -117,7 +122,7 @@ export default function LastPlays(props: Props) {
           npData={npData}
           showNP={showNP()}
           hideArtists={props.hideArtists}
-          onDelete={handleDelete}
+          onDelete={props.readOnly ? undefined : handleDelete}
         />
       )}
       {props.showSeeMore && data.has_next_page && (
