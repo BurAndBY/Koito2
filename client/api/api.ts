@@ -307,9 +307,15 @@ async function getRewindStats(args: timeframe): Promise<RewindStats> {
   return handleJson<RewindStats>(r);
 }
 
-async function getAccount(): Promise<User> {
-  const r = await fetch(`/apis/web/v1/account`);
-  return handleJson<User>(r);
+async function getAccount(username?: string): Promise<User> {
+  return apiFetch<User>(
+    `/apis/web/v1/account`,
+    username ? { user: username } : undefined,
+  );
+}
+
+async function listUsers(): Promise<User[]> {
+  return apiFetch<User[]>(`/apis/web/v1/users`);
 }
 
 function updateUserProfile(opts: {
@@ -367,6 +373,7 @@ export {
   logout,
   getCfg,
   getAccount,
+  listUsers,
   deleteItem,
   updateUser,
   updateUserProfile,
