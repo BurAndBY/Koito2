@@ -1,7 +1,8 @@
 ﻿import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import { getAccount } from "api/api";
+import { getAccount, getObsessions } from "api/api";
+import { Flame } from "lucide-react";
 import AccountBanner from "~/components/AccountBanner";
 import AllTimeStats from "~/components/AllTimeStats";
 import ActivityGrid from "~/components/ActivityGrid";
@@ -10,6 +11,7 @@ import TopArtistsCard from "~/components/TopArtistsCard";
 import TopAlbumsCard from "~/components/TopAlbumsCard";
 import TopTracks from "~/components/TopTracks";
 import LastPlayed from "~/components/LastPlayed";
+import ObsessionsModal from "~/components/modals/ObsessionsModal";
 
 export function meta({ params }: { params: { username?: string } }) {
   const name = params.username ? `@${params.username}` : "Profile";
@@ -22,6 +24,7 @@ export function meta({ params }: { params: { username?: string } }) {
 export default function UserProfile() {
   const { username } = useParams();
   const [period, setPeriod] = useState("week");
+  const [obsessionsOpen, setObsessionsOpen] = useState(false);
 
   const {
     data: profile,
@@ -33,6 +36,14 @@ export default function UserProfile() {
     enabled: Boolean(username),
     retry: false,
   });
+
+  const { data: obsessionsData } = useQuery({
+    queryKey: ["obsessions", username ?? "me"],
+    queryFn: () => getObsessions(username),
+    enabled: Boolean(profile),
+  });
+
+  const currentObsession = obsessionsData?.current || null;
 
   if (isPending) {
     return (
@@ -70,6 +81,61 @@ export default function UserProfile() {
         accountOverride={profile ?? null}
       />
       <div className="flex-1 flex flex-col items-center gap-10 md:gap-12 min-h-0 mt-8 sm:mt-10 mx-4 sm:mx-10">
+        {currentObsession && (
+          <div className="w-full max-w-4xl flex items-center justify-between gap-4 px-4 py-3 card">
+            <div className="flex items-center gap-3.5 min-w-0">
+              {currentObsession.track.image?.small ? (
+                <img
+                  src={currentObsession.track.image.small}
+                  alt={currentObsession.track.title}
+                  className="w-12 h-12 rounded-(--border-radius) object-cover border border-(--color-bg-tertiary) shrink-0"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-(--border-radius) bg-(--color-bg-tertiary) flex items-center justify-center shrink-0">
+                  <Flame size={20} className="text-(--color-primary)" />
+                </div>
+              )}
+              <div className="flex flex-col min-w-0">
+                <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-(--color-primary) font-medium">
+                  <Flame size={11} />
+                  Current Obsession
+                </span>
+                <div className="flex flex-wrap items-baseline gap-x-2 min-w-0">
+                  <Link
+                    to={`/track/${currentObsession.track.id}`}
+                    className="font-semibold text-base truncate text-(--color-fg) hover:text-(--color-primary) transition-colors"
+                  >
+                    {currentObsession.track.title}
+                  </Link>
+                  <span className="text-sm text-(--color-fg-secondary) truncate">
+                    by{" "}
+                    {currentObsession.track.artists
+                      ?.map((a) => a.name)
+                      .join(", ")}
+                  </span>
+                </div>
+                {currentObsession.reason && (
+                  <p className="text-xs text-(--color-fg-secondary) italic truncate mt-0.5">
+                    “{currentObsession.reason}”
+                  </p>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setObsessionsOpen(true)}
+              className="text-xs text-(--color-fg-secondary) hover:text-(--color-primary) whitespace-nowrap shrink-0 hover:cursor-pointer"
+            >
+              History
+            </button>
+          </div>
+        )}
+        <ObsessionsModal
+          open={obsessionsOpen}
+          setOpen={setObsessionsOpen}
+          username={username}
+          readOnly
+        />
         <div className="flex flex-col lg:flex-row gap-10 md:gap-20">
           <AllTimeStats username={username} />
           <ActivityGrid username={username} />

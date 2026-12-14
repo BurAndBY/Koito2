@@ -360,9 +360,11 @@ function deleteBanner(): Promise<Response> {
   });
 }
 
-async function getObsessions(): Promise<ObsessionsResponse> {
-  const r = await fetch(`/apis/web/v1/obsessions`);
-  return handleJson<ObsessionsResponse>(r);
+async function getObsessions(username?: string): Promise<ObsessionsResponse> {
+  return apiFetch<ObsessionsResponse>(
+    `/apis/web/v1/obsessions`,
+    username ? { user: username } : undefined,
+  );
 }
 
 function setObsession(trackId: number, reason: string): Promise<Response> {

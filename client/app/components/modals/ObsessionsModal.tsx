@@ -24,6 +24,8 @@ interface Props {
   open: boolean;
   setOpen: (open: boolean) => void;
   preselectedTrack?: { id: number; title: string; artist?: string } | null;
+  username?: string;
+  readOnly?: boolean;
 }
 
 function daysRemaining(expiresAt: string): string {
@@ -37,13 +39,16 @@ export default function ObsessionsModal({
   open,
   setOpen,
   preselectedTrack = null,
+  username,
+  readOnly = false,
 }: Props) {
   const { user } = useAppContext();
   const queryClient = useQueryClient();
+  const canEdit = Boolean(user) && !readOnly;
 
   const { data } = useQuery({
-    queryKey: ["obsessions"],
-    queryFn: getObsessions,
+    queryKey: ["obsessions", username ?? "me"],
+    queryFn: () => getObsessions(username),
     enabled: open,
   });
 
@@ -84,7 +89,7 @@ export default function ObsessionsModal({
   }, [query]);
 
   const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ["obsessions"] });
+    queryClient.invalidateQueries({ queryKey: ["obsessions", username ?? "me"] });
   };
 
   const handleSetObsession = async () => {
@@ -152,7 +157,7 @@ export default function ObsessionsModal({
                 <Flame size={12} />
                 Current Obsession · {daysRemaining(current.expires_at)}
               </span>
-              {user && (
+              {canEdit && (
                 <button
                   type="button"
                   onClick={handleClear}
@@ -196,7 +201,7 @@ export default function ObsessionsModal({
         )}
 
         {/* Set New Obsession (Logged-in users) */}
-        {user && (
+        {canEdit && (
           <div className="flex flex-col gap-3 p-3.5 rounded-(--border-radius) bg-(--color-bg) border border-(--color-bg-tertiary)">
             <span className="text-xs uppercase tracking-wider text-(--color-fg-secondary)">
               Set Current Obsession (7 days)
@@ -353,7 +358,7 @@ export default function ObsessionsModal({
                       )}
                     </div>
                   </div>
-                  {user && (
+                  {canEdit && (
                     <button
                       type="button"
                       title="Delete obsession"

@@ -27,8 +27,8 @@ export default function Home() {
   const { homeItems } = useAppContext();
 
   const { data: obsessionsData } = useQuery({
-    queryKey: ["obsessions"],
-    queryFn: getObsessions,
+    queryKey: ["obsessions", "me"],
+    queryFn: () => getObsessions(),
   });
   const currentObsession = obsessionsData?.current || null;
 
