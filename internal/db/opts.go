@@ -132,6 +132,24 @@ type SetObsessionOpts struct {
 	ExpiresAt time.Time
 }
 
+type CreatePlaylistOpts struct {
+	UserID      int32
+	Title       string
+	Description string
+	IsPublic    bool
+}
+
+type UpdatePlaylistOpts struct {
+	ID          int32
+	UserID      int32
+	Title       *string
+	Description *string
+	IsPublic    *bool
+	Image       *uuid.UUID
+	ImageSrc    string
+	ClearImage  bool
+}
+
 type AddArtistsToAlbumOpts struct {
 	AlbumID   int32
 	ArtistIDs []int32
