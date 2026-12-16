@@ -476,6 +476,14 @@ function playlistJspfUrl(id: number): string {
   return `/apis/web/v1/playlists/${id}/jspf`;
 }
 
+function authorizeLfmToken(token: string): Promise<Response> {
+  return fetch(`/apis/web/v1/auth/lastfm/authorize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+}
+
 export {
   getTopAlbums,
   search,
@@ -513,6 +521,7 @@ export {
   removeTrackFromPlaylist,
   reorderPlaylistTracks,
   playlistJspfUrl,
+  authorizeLfmToken,
   getAliases,
   createAlias,
   deleteAlias,
