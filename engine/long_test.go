@@ -694,10 +694,12 @@ func TestAuth(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 201, resp.StatusCode)
 	var response struct {
-		Key string `json:"key"}`
+		ID  int32  `json:"id"`
+		Key string `json:"key"`
 	}
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response))
 	require.NotEmpty(t, response.Key)
+	require.NotZero(t, response.ID)
 
 	// validates api key
 	req, err = http.NewRequest("GET", host()+"/apis/listenbrainz/1/validate-token", nil)
@@ -716,7 +718,7 @@ func TestAuth(t *testing.T) {
 
 	// changes api key label
 	login(t) // i dont care about using the new session anymore
-	resp, err = makeAuthRequest(t, s, "PATCH", "/apis/web/v1/user/apikeys/2", strings.NewReader(`{"label":"well tested"}`))
+	resp, err = makeAuthRequest(t, s, "PATCH", fmt.Sprintf("/apis/web/v1/user/apikeys/%d", response.ID), strings.NewReader(`{"label":"well tested"}`))
 	require.NoError(t, err)
 	assert.Equal(t, 204, resp.StatusCode)
 	resp, err = makeAuthRequest(t, s, "GET", "/apis/web/v1/user/apikeys", nil)
@@ -724,9 +726,14 @@ func TestAuth(t *testing.T) {
 	var keys []models.ApiKey
 	err = json.NewDecoder(resp.Body).Decode(&keys)
 	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(keys), 2)
-	require.NotNil(t, keys[1].Label)
-	assert.Equal(t, "well tested", keys[1].Label)
+	foundLabel := ""
+	for _, k := range keys {
+		if k.ID == response.ID {
+			foundLabel = k.Label
+			break
+		}
+	}
+	assert.Equal(t, "well tested", foundLabel)
 
 	// logs out
 	req, err = http.NewRequest("POST", host()+"/apis/web/v1/logout", nil)

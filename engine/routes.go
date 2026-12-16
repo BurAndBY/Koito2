@@ -139,6 +139,7 @@ func bindRoutes(
 			r.Post("/playlists/{id}/tracks", handlers.AddTrackToPlaylistHandler(db))
 			r.Delete("/playlists/{id}/tracks/{item_id}", handlers.RemoveTrackFromPlaylistHandler(db))
 			r.Patch("/playlists/{id}/reorder", handlers.ReorderPlaylistTracksHandler(db))
+			r.Post("/auth/lastfm/authorize", handlers.AuthorizeLfmTokenHandler(db))
 
 			// Admin-only actions (global catalog management & server-wide data purge)
 			r.Group(func(r chi.Router) {
@@ -187,6 +188,17 @@ func bindRoutes(
 		r.With(middleware.Authenticate(db, middleware.AuthModeAPIKey)).
 			Get("/validate-token", handlers.LbzValidateTokenHandler())
 	})
+
+	lfmCors := cors.Handler(cors.Options{
+		AllowedOrigins: []string{"*"},
+		AllowedMethods: []string{"GET", "POST", "OPTIONS"},
+		AllowedHeaders: []string{"Content-Type", "Authorization"},
+	})
+	lfmHandler := handlers.LastFmAPIHandler(db, mbz)
+	r.With(lfmCors).Get("/2.0", lfmHandler)
+	r.With(lfmCors).Post("/2.0", lfmHandler)
+	r.With(lfmCors).Get("/2.0/", lfmHandler)
+	r.With(lfmCors).Post("/2.0/", lfmHandler)
 
 	// serve react client
 	workDir, _ := os.Getwd()
