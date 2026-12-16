@@ -2,7 +2,8 @@ import React, { useState } from "react";
 
 type Props = {
   children: React.ReactNode;
-  onClick: () => void;
+  onClick?: () => void;
+  type?: "button" | "submit" | "reset";
   loading?: boolean;
   disabled?: boolean;
   confirm?: boolean;
@@ -22,11 +23,12 @@ export function AsyncButton(props: Props) {
       setAwaitingConfirm(false);
     }
 
-    props.onClick();
+    props.onClick?.();
   };
 
   return (
     <button
+      type={props.type}
       onClick={handleClick}
       disabled={props.loading || props.disabled}
       className={`relative large-button flex disabled:opacity-50 items-center ${props.danger ? "danger" : ""}`}
