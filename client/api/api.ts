@@ -395,6 +395,87 @@ function importObsessions(items: ImportObsessionItem[]): Promise<Response> {
   });
 }
 
+async function getPlaylists(username?: string): Promise<Playlist[]> {
+  return apiFetch<Playlist[]>(
+    `/apis/web/v1/playlists`,
+    username ? { user: username } : undefined,
+  );
+}
+
+async function getPlaylist(id: number): Promise<Playlist> {
+  return apiFetch<Playlist>(`/apis/web/v1/playlists/${id}`);
+}
+
+async function createPlaylist(data: {
+  title: string;
+  description?: string;
+  is_public?: boolean;
+}): Promise<Playlist> {
+  const r = await fetch(`/apis/web/v1/playlists`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  return handleJson<Playlist>(r);
+}
+
+async function updatePlaylist(
+  id: number,
+  data: { title?: string; description?: string; is_public?: boolean },
+): Promise<Playlist> {
+  const r = await fetch(`/apis/web/v1/playlists/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  return handleJson<Playlist>(r);
+}
+
+function deletePlaylist(id: number): Promise<Response> {
+  return fetch(`/apis/web/v1/playlists/${id}`, { method: "DELETE" });
+}
+
+function uploadPlaylistImage(id: number, data: FormData): Promise<Response> {
+  return fetch(`/apis/web/v1/playlists/${id}/image`, {
+    method: "PATCH",
+    body: data,
+  });
+}
+
+function deletePlaylistImage(id: number): Promise<Response> {
+  return fetch(`/apis/web/v1/playlists/${id}/image`, { method: "DELETE" });
+}
+
+function addTrackToPlaylist(id: number, trackId: number): Promise<Response> {
+  return fetch(`/apis/web/v1/playlists/${id}/tracks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ track_id: trackId }),
+  });
+}
+
+function removeTrackFromPlaylist(id: number, itemId: number): Promise<Response> {
+  return fetch(`/apis/web/v1/playlists/${id}/tracks/${itemId}`, {
+    method: "DELETE",
+  });
+}
+
+async function reorderPlaylistTracks(
+  id: number,
+  itemIds: number[],
+): Promise<Playlist> {
+  const r = await fetch(`/apis/web/v1/playlists/${id}/reorder`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ item_ids: itemIds }),
+  });
+  return handleJson<Playlist>(r);
+}
+
+function playlistJspfUrl(id: number): string {
+  return `/apis/web/v1/playlists/${id}/jspf`;
+}
+
 export {
   getTopAlbums,
   search,
@@ -421,6 +502,17 @@ export {
   clearCurrentObsession,
   deleteObsession,
   importObsessions,
+  getPlaylists,
+  getPlaylist,
+  createPlaylist,
+  updatePlaylist,
+  deletePlaylist,
+  uploadPlaylistImage,
+  deletePlaylistImage,
+  addTrackToPlaylist,
+  removeTrackFromPlaylist,
+  reorderPlaylistTracks,
+  playlistJspfUrl,
   getAliases,
   createAlias,
   deleteAlias,
@@ -586,6 +678,29 @@ type ImportObsessionItem = {
   created_at?: number;
   expires_at?: number;
 };
+type PlaylistTrack = {
+  id: number;
+  position: number;
+  added_at: string;
+  album_id?: number;
+  album_title?: string;
+  duration: number;
+  track: SimpleTrack;
+};
+type Playlist = {
+  id: number;
+  user_id: number;
+  username?: string;
+  title: string;
+  description: string;
+  image?: ImageList;
+  is_public: boolean;
+  track_count: number;
+  total_duration: number;
+  created_at: string;
+  updated_at: string;
+  tracks?: PlaylistTrack[];
+};
 type NowPlaying = {
   currently_playing: boolean;
   track: Track;
@@ -633,4 +748,6 @@ export type {
   Obsession,
   ObsessionsResponse,
   ImportObsessionItem,
+  Playlist,
+  PlaylistTrack,
 };

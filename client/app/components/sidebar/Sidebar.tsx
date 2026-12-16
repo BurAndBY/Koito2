@@ -1,4 +1,4 @@
-import { ExternalLink, Flame, History, Home, Info } from "lucide-react";
+import { ExternalLink, Flame, History, Home, Info, ListMusic } from "lucide-react";
 import { useState } from "react";
 import SidebarSearch from "./SidebarSearch";
 import SidebarItem from "./SidebarItem";
@@ -55,6 +55,15 @@ export default function Sidebar() {
           modal={<></>}
         >
           <History size={iconSize} />
+        </SidebarItem>
+        <SidebarItem
+          space={10}
+          to="/playlists"
+          name="Playlists"
+          onClick={() => {}}
+          modal={<></>}
+        >
+          <ListMusic size={iconSize} />
         </SidebarItem>
         <SidebarItem
           space={10}

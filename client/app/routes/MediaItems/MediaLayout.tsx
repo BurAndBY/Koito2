@@ -2,13 +2,14 @@ import React, { useEffect, useState } from "react";
 import { average } from "color.js";
 import { type ImageList, type SearchResponse } from "api/api";
 import ImageDropHandler from "~/components/ImageDropHandler";
-import { Edit, Flame, ImageIcon, Merge, Plus, Trash } from "lucide-react";
+import { Edit, Flame, ImageIcon, ListPlus, Merge, Plus, Trash } from "lucide-react";
 import { useAppContext } from "~/providers/AppProvider";
 import MergeModal from "~/components/modals/MergeModal";
 import ImageReplaceModal from "~/components/modals/ImageReplaceModal";
 import DeleteModal from "~/components/modals/DeleteModal";
 import EditModal from "~/components/modals/EditModal/EditModal";
 import AddListenModal from "~/components/modals/AddListenModal";
+import AddToPlaylistModal from "~/components/modals/AddToPlaylistModal";
 import ObsessionsModal from "~/components/modals/ObsessionsModal";
 import MbzIcon from "~/components/icons/MbzIcon";
 import { timeListenedString } from "~/utils/utils";
@@ -50,6 +51,7 @@ export default function MediaLayout(props: Props) {
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [addListenModalOpen, setAddListenModalOpen] = useState(false);
   const [obsessionModalOpen, setObsessionModalOpen] = useState(false);
+  const [addToPlaylistOpen, setAddToPlaylistOpen] = useState(false);
   const { user } = useAppContext();
   const isAdmin = user?.role === "admin";
 
@@ -177,6 +179,18 @@ export default function MediaLayout(props: Props) {
                       open={obsessionModalOpen}
                       setOpen={setObsessionModalOpen}
                       preselectedTrack={{ id: props.id, title: props.title }}
+                    />
+                    <button
+                      title="Add to Playlist"
+                      className={actionBtnClass}
+                      onClick={() => setAddToPlaylistOpen(true)}
+                    >
+                      <ListPlus size={iconSize} />
+                    </button>
+                    <AddToPlaylistModal
+                      open={addToPlaylistOpen}
+                      setOpen={setAddToPlaylistOpen}
+                      track={{ id: props.id, title: props.title }}
                     />
                   </>
                 )}

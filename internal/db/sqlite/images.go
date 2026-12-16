@@ -19,7 +19,9 @@ func (s *Sqlite) ImageHasAssociation(ctx context.Context, image uuid.UUID) (bool
 			SELECT 1 FROM releases WHERE image = ?
 			UNION ALL
 			SELECT 1 FROM users WHERE avatar_image = ? OR banner_image = ?
-		)`, idStr, idStr, idStr, idStr).Scan(&exists)
+			UNION ALL
+			SELECT 1 FROM playlists WHERE image = ?
+		)`, idStr, idStr, idStr, idStr, idStr).Scan(&exists)
 	if err != nil {
 		return false, fmt.Errorf("ImageHasAssociation: %w", err)
 	}
@@ -37,8 +39,10 @@ func (s *Sqlite) GetImageSource(ctx context.Context, image uuid.UUID) (string, e
 		SELECT avatar_image_source FROM users WHERE avatar_image = ?
 		UNION ALL
 		SELECT banner_image_source FROM users WHERE banner_image = ?
+		UNION ALL
+		SELECT image_source FROM playlists WHERE image = ?
 		LIMIT 1`,
-		idStr, idStr, idStr, idStr).Scan(&src)
+		idStr, idStr, idStr, idStr, idStr).Scan(&src)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -87,7 +91,9 @@ func (s *Sqlite) GetUserUploadedImageIDs(ctx context.Context) ([]uuid.UUID, erro
 	rows, err = s.db.QueryContext(ctx, `
 		SELECT avatar_image FROM users WHERE avatar_image_source = 'User Upload' AND avatar_image IS NOT NULL
 		UNION ALL
-		SELECT banner_image FROM users WHERE banner_image_source = 'User Upload' AND banner_image IS NOT NULL`)
+		SELECT banner_image FROM users WHERE banner_image_source = 'User Upload' AND banner_image IS NOT NULL
+		UNION ALL
+		SELECT image FROM playlists WHERE image_source = 'User Upload' AND image IS NOT NULL`)
 	if err != nil {
 		return nil, fmt.Errorf("GetUserUploadedImageIDs: %w", err)
 	}

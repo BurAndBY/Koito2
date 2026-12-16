@@ -119,6 +119,17 @@ type ObsessionStore interface {
 	DeleteObsession(ctx context.Context, id int32) error
 }
 
+type PlaylistStore interface {
+	GetPlaylists(ctx context.Context, includePrivate bool) ([]*models.Playlist, error)
+	GetPlaylist(ctx context.Context, id int32) (*models.Playlist, error)
+	CreatePlaylist(ctx context.Context, opts CreatePlaylistOpts) (*models.Playlist, error)
+	UpdatePlaylist(ctx context.Context, opts UpdatePlaylistOpts) error
+	DeletePlaylist(ctx context.Context, id int32, userID int32) error
+	AddTrackToPlaylist(ctx context.Context, playlistID, trackID, userID int32) (*models.PlaylistTrack, error)
+	RemoveTrackFromPlaylist(ctx context.Context, playlistID, itemID, userID int32) error
+	ReorderPlaylistTracks(ctx context.Context, playlistID int32, itemIDs []int32, userID int32) error
+}
+
 type DB interface {
 	ArtistStore
 	AlbumStore
@@ -128,6 +139,7 @@ type DB interface {
 	ImageStore
 	ExportStore
 	ObsessionStore
+	PlaylistStore
 	Ping(ctx context.Context) error
 	Close(ctx context.Context)
 	PurgeAllData(ctx context.Context) error

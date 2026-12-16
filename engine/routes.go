@@ -71,6 +71,10 @@ func bindRoutes(
 			r.Get("/users", handlers.ListUsersHandler(db))
 			r.Get("/obsessions", handlers.GetObsessionsHandler(db))
 			r.Get("/obsessions/current", handlers.GetCurrentObsessionHandler(db))
+
+			r.Get("/playlists", handlers.GetPlaylistsHandler(db))
+			r.Get("/playlists/{id}", handlers.GetPlaylistHandler(db))
+			r.Get("/playlists/{id}/jspf", handlers.GetPlaylistJSPFHandler(db))
 		})
 		r.Post("/logout", handlers.LogoutHandler(db))
 		if !cfg.RateLimitDisabled() {
@@ -126,6 +130,15 @@ func bindRoutes(
 			r.Post("/obsessions/import", handlers.ImportObsessionsHandler(db, mbz))
 			r.Delete("/obsessions/current", handlers.ClearCurrentObsessionHandler(db))
 			r.Delete("/obsessions/{id}", handlers.DeleteObsessionHandler(db))
+
+			r.Post("/playlists", handlers.CreatePlaylistHandler(db))
+			r.Patch("/playlists/{id}", handlers.UpdatePlaylistHandler(db))
+			r.Delete("/playlists/{id}", handlers.DeletePlaylistHandler(db))
+			r.Patch("/playlists/{id}/image", handlers.ReplacePlaylistImageHandler(db))
+			r.Delete("/playlists/{id}/image", handlers.DeletePlaylistImageHandler(db))
+			r.Post("/playlists/{id}/tracks", handlers.AddTrackToPlaylistHandler(db))
+			r.Delete("/playlists/{id}/tracks/{item_id}", handlers.RemoveTrackFromPlaylistHandler(db))
+			r.Patch("/playlists/{id}/reorder", handlers.ReorderPlaylistTracksHandler(db))
 
 			// Admin-only actions (global catalog management & server-wide data purge)
 			r.Group(func(r chi.Router) {
