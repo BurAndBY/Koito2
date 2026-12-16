@@ -170,6 +170,18 @@ export default function ApiKeysModal() {
           </AsyncButton>
         </div>
         {err && <p className="error">{err}</p>}
+        <div className="w-3/5 mt-2 p-3 rounded-(--border-radius) bg-(--color-bg-tertiary)/40 border border-(--color-bg-tertiary) text-xs flex flex-col gap-1.5">
+          <p className="font-semibold text-(--color-fg)">Scrobbler Endpoints</p>
+          <p className="text-(--color-fg-secondary)">
+            ListenBrainz: <code className="text-(--color-fg)">{typeof window !== "undefined" ? window.location.origin : ""}/apis/listenbrainz/1</code>
+          </p>
+          <p className="text-(--color-fg-secondary)">
+            Last.fm 2.0 API: <code className="text-(--color-fg)">{typeof window !== "undefined" ? window.location.origin : ""}/2.0/</code>
+          </p>
+          <p className="text-(--color-fg-secondary)">
+            Last.fm Web Auth: <code className="text-(--color-fg)">{typeof window !== "undefined" ? window.location.origin : ""}/auth/lastfm</code>
+          </p>
+        </div>
         {copied?.visible && (
           <div
             style={{

@@ -13,5 +13,7 @@ export default [
   route("/playlists", "routes/Playlists.tsx"),
   route("/playlist/:id", "routes/PlaylistDetail.tsx"),
   route("/u/:username", "routes/UserProfile.tsx"),
+  route("/auth/lastfm", "routes/LastFmAuth.tsx"),
+  route("/api/auth", "routes/LastFmAuth.tsx", { id: "api-auth" }),
   route("/theme-helper", "routes/ThemeHelper.tsx"),
 ] satisfies RouteConfig;

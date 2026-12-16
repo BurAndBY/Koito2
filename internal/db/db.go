@@ -130,6 +130,13 @@ type PlaylistStore interface {
 	ReorderPlaylistTracks(ctx context.Context, playlistID int32, itemIDs []int32, userID int32) error
 }
 
+type LfmTokenStore interface {
+	CreateLfmToken(ctx context.Context, token string, expiresAt time.Time) error
+	AuthorizeLfmToken(ctx context.Context, token string, userID int32) error
+	ConsumeLfmToken(ctx context.Context, token string) (int32, error)
+	DeleteExpiredLfmTokens(ctx context.Context) error
+}
+
 type DB interface {
 	ArtistStore
 	AlbumStore
@@ -140,6 +147,7 @@ type DB interface {
 	ExportStore
 	ObsessionStore
 	PlaylistStore
+	LfmTokenStore
 	Ping(ctx context.Context) error
 	Close(ctx context.Context)
 	PurgeAllData(ctx context.Context) error
