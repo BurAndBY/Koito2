@@ -75,5 +75,6 @@ func ImportSpotifyFile(ctx context.Context, store importStore, mbzc mbz.MusicBra
 		}
 		throttleFunc()
 	}
+	file.Close()
 	return finishImport(ctx, filename, len(export))
 }

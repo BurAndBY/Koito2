@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -23,6 +24,7 @@ func getTestGetenv() func(string) string {
 	if err != nil {
 		panic(err)
 	}
+	dir = filepath.Join(os.TempDir(), "koito_test_"+dir)
 
 	listener, err := net.Listen("tcp", ":0")
 	if err != nil {
@@ -126,7 +128,7 @@ func TestMain(m *testing.M) {
 
 	err = os.RemoveAll(cfg.ConfigDir())
 	if err != nil {
-		log.Fatalf("Could not remove temporary config dir: %v", err)
+		log.Printf("Warning: could not remove temporary config dir: %v", err)
 	}
 
 	os.Exit(code)

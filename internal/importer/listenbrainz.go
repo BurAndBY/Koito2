@@ -53,6 +53,7 @@ func ImportListenBrainzExport(ctx context.Context, store importStore, mbzc mbz.M
 			rc.Close()
 		}
 	}
+	r.Close()
 	return finishImport(ctx, filename, 0)
 }
 
