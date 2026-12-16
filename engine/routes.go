@@ -77,6 +77,9 @@ func bindRoutes(
 			r.Get("/playlists/{id}/jspf", handlers.GetPlaylistJSPFHandler(db))
 		})
 		r.Post("/logout", handlers.LogoutHandler(db))
+		oidcSvc := handlers.NewOIDCServiceFromCfg(db)
+		r.Get("/auth/oidc/login", oidcSvc.LoginHandler())
+		r.Get("/auth/oidc/callback", oidcSvc.CallbackHandler())
 		if !cfg.RateLimitDisabled() {
 			r.With(httprate.Limit(
 				10,
@@ -140,6 +143,8 @@ func bindRoutes(
 			r.Delete("/playlists/{id}/tracks/{item_id}", handlers.RemoveTrackFromPlaylistHandler(db))
 			r.Patch("/playlists/{id}/reorder", handlers.ReorderPlaylistTracksHandler(db))
 			r.Post("/auth/lastfm/authorize", handlers.AuthorizeLfmTokenHandler(db))
+			r.Get("/user/oidc", handlers.ListOIDCIdentitiesHandler(db))
+			r.Delete("/user/oidc/{id}", handlers.UnlinkOIDCIdentityHandler(db))
 
 			// Admin-only actions (global catalog management & server-wide data purge)
 			r.Group(func(r chi.Router) {

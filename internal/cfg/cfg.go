@@ -50,6 +50,13 @@ const (
 	ARTIST_SEPARATORS_ENV          = "KOITO_ARTIST_SEPARATORS_REGEX"
 	LOGIN_GATE_ENV                 = "KOITO_LOGIN_GATE"
 	FORCE_TZ                       = "KOITO_FORCE_TZ"
+	OIDC_ISSUER_ENV                = "KOITO_OIDC_ISSUER"
+	OIDC_CLIENT_ID_ENV             = "KOITO_OIDC_CLIENT_ID"
+	OIDC_CLIENT_SECRET_ENV         = "KOITO_OIDC_CLIENT_SECRET"
+	OIDC_REDIRECT_URL_ENV          = "KOITO_OIDC_REDIRECT_URL"
+	OIDC_PROVIDER_NAME_ENV         = "KOITO_OIDC_PROVIDER_NAME"
+	OIDC_SCOPES_ENV                = "KOITO_OIDC_SCOPES"
+	OIDC_AUTO_REGISTER_ENV         = "KOITO_OIDC_AUTO_REGISTER"
 )
 
 type config struct {
@@ -89,6 +96,13 @@ type config struct {
 	artistSeparators       []*regexp.Regexp
 	loginGate              bool
 	forceTZ                *time.Location
+	oidcIssuer             string
+	oidcClientID           string
+	oidcClientSecret       string
+	oidcRedirectURL        string
+	oidcProviderName       string
+	oidcScopes             string
+	oidcAutoRegister       bool
 }
 
 var (
@@ -176,6 +190,20 @@ func loadConfig(getenv func(string) string, version string) (*config, error) {
 	}
 	cfg.lastfmApiKey = getenv(LASTFM_API_KEY_ENV)
 	cfg.skipImport = parseBool(getenv(SKIP_IMPORT_ENV))
+
+	cfg.oidcIssuer = strings.TrimSpace(getenv(OIDC_ISSUER_ENV))
+	cfg.oidcClientID = strings.TrimSpace(getenv(OIDC_CLIENT_ID_ENV))
+	cfg.oidcClientSecret = getenv(OIDC_CLIENT_SECRET_ENV)
+	cfg.oidcRedirectURL = strings.TrimSpace(getenv(OIDC_REDIRECT_URL_ENV))
+	cfg.oidcProviderName = strings.TrimSpace(getenv(OIDC_PROVIDER_NAME_ENV))
+	if cfg.oidcProviderName == "" {
+		cfg.oidcProviderName = "SSO"
+	}
+	cfg.oidcScopes = strings.TrimSpace(getenv(OIDC_SCOPES_ENV))
+	if cfg.oidcScopes == "" {
+		cfg.oidcScopes = "openid profile email"
+	}
+	cfg.oidcAutoRegister = strings.ToLower(strings.TrimSpace(getenv(OIDC_AUTO_REGISTER_ENV))) != "false"
 
 	cfg.userAgent = fmt.Sprintf("Koito %s (contact@koito.io)", version)
 

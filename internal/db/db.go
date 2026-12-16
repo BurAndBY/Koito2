@@ -137,6 +137,13 @@ type LfmTokenStore interface {
 	DeleteExpiredLfmTokens(ctx context.Context) error
 }
 
+type OIDCStore interface {
+	GetUserByOIDCSubject(ctx context.Context, issuer, subject string) (*models.User, error)
+	LinkOIDCIdentity(ctx context.Context, userID int32, issuer, subject, email string) error
+	GetOIDCIdentitiesByUserID(ctx context.Context, userID int32) ([]models.OIDCIdentity, error)
+	UnlinkOIDCIdentity(ctx context.Context, id, userID int32) error
+}
+
 type DB interface {
 	ArtistStore
 	AlbumStore
@@ -148,6 +155,7 @@ type DB interface {
 	ObsessionStore
 	PlaylistStore
 	LfmTokenStore
+	OIDCStore
 	Ping(ctx context.Context) error
 	Close(ctx context.Context)
 	PurgeAllData(ctx context.Context) error

@@ -204,3 +204,51 @@ func ForceTZ() *time.Location {
 	defer lock.RUnlock()
 	return globalConfig.forceTZ
 }
+
+func OidcEnabled() bool {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcIssuer != "" && globalConfig.oidcClientID != "" && globalConfig.oidcRedirectURL != ""
+}
+
+func OidcIssuer() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcIssuer
+}
+
+func OidcClientID() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcClientID
+}
+
+func OidcClientSecret() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcClientSecret
+}
+
+func OidcRedirectURL() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcRedirectURL
+}
+
+func OidcProviderName() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcProviderName
+}
+
+func OidcScopes() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcScopes
+}
+
+func OidcAutoRegister() bool {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.oidcAutoRegister
+}

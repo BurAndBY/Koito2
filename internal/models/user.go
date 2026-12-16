@@ -44,3 +44,12 @@ type Session struct {
 	ExpiresAt  time.Time
 	Persistent bool
 }
+
+type OIDCIdentity struct {
+	ID        int32     `json:"id"`
+	UserID    int32     `json:"user_id"`
+	Issuer    string    `json:"issuer"`
+	Subject   string    `json:"subject"`
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
+}

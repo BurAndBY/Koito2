@@ -1,16 +1,27 @@
 import { login, register } from "api/api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
+import { useAppContext } from "~/providers/AppProvider";
 
 interface Props {
   initialMode?: "login" | "register";
 }
 
 export default function LoginForm({ initialMode = "login" }: Props) {
+  const { oidcEnabled, oidcProviderName } = useAppContext();
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const oidcErr = params.get("oidc_error");
+    if (oidcErr) {
+      setError(oidcErr);
+    }
+  }, []);
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -159,6 +170,16 @@ export default function LoginForm({ initialMode = "login" }: Props) {
           {mode === "login" ? "Log In" : "Create Account"}
         </AsyncButton>
       </form>
+      {oidcEnabled && mode === "login" && (
+        <div className="w-full max-w-sm flex flex-col items-center gap-2 pt-2 border-t border-(--color-bg-tertiary)">
+          <a
+            href="/apis/web/v1/auth/oidc/login"
+            className="w-full text-center px-4 py-2 text-sm rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary) hover:border-(--color-primary) transition-colors"
+          >
+            Sign in with {oidcProviderName}
+          </a>
+        </div>
+      )}
       {error && <p className="error text-sm">{error}</p>}
     </div>
   );
