@@ -1,8 +1,8 @@
 ﻿import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import { getAccount, getObsessions } from "api/api";
-import { Flame } from "lucide-react";
+import { getAccount, getObsessions, getPlaylists } from "api/api";
+import { Flame, ListMusic } from "lucide-react";
 import AccountBanner from "~/components/AccountBanner";
 import AllTimeStats from "~/components/AllTimeStats";
 import ActivityGrid from "~/components/ActivityGrid";
@@ -40,6 +40,12 @@ export default function UserProfile() {
   const { data: obsessionsData } = useQuery({
     queryKey: ["obsessions", username ?? "me"],
     queryFn: () => getObsessions(username),
+    enabled: Boolean(profile),
+  });
+
+  const { data: publicPlaylists = [] } = useQuery({
+    queryKey: ["playlists", username],
+    queryFn: () => getPlaylists(username),
     enabled: Boolean(profile),
   });
 
@@ -140,6 +146,41 @@ export default function UserProfile() {
           <AllTimeStats username={username} />
           <ActivityGrid username={username} />
         </div>
+        {publicPlaylists.length > 0 && (
+          <div className="w-full max-w-4xl flex flex-col gap-3">
+            <h3 className="header-font text-sm uppercase tracking-wider text-(--color-fg-secondary) flex items-center gap-1.5">
+              <ListMusic size={14} className="text-(--color-primary)" />
+              Public Playlists
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {publicPlaylists.map((pl) => (
+                <Link
+                  key={pl.id}
+                  to={`/playlist/${pl.id}`}
+                  className="card px-3.5 py-2.5 flex items-center gap-3 hover:border-(--color-primary) transition-colors"
+                >
+                  {pl.image?.small ? (
+                    <img
+                      src={pl.image.small}
+                      alt={pl.title}
+                      className="w-10 h-10 rounded-(--border-radius) object-cover shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-(--border-radius) bg-(--color-bg-tertiary) flex items-center justify-center shrink-0">
+                      <ListMusic size={16} className="text-(--color-fg-secondary)" />
+                    </div>
+                  )}
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-sm font-medium truncate">{pl.title}</span>
+                    <span className="text-xs text-(--color-fg-secondary)">
+                      {pl.track_count} {pl.track_count === 1 ? "track" : "tracks"}
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
         <PeriodSelector setter={setPeriod} current={period} />
         <div className="container justify-center flex flex-wrap gap-10">
           <TopArtistsCard period={period} username={username} />
