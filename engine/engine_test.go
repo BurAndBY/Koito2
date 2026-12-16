@@ -26,7 +26,7 @@ func getTestGetenv() func(string) string {
 	}
 	dir = filepath.Join(os.TempDir(), "koito_test_"+dir)
 
-	listener, err := net.Listen("tcp", ":0")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		panic(fmt.Errorf("failed to get an open port: %w", err))
 	}
@@ -48,6 +48,8 @@ func getTestGetenv() func(string) string {
 			return "test"
 		case cfg.CONFIG_DIR_ENV:
 			return dir
+		case cfg.BIND_ADDR_ENV:
+			return "127.0.0.1"
 		case cfg.LISTEN_PORT_ENV:
 			return port
 		case cfg.ALLOWED_HOSTS_ENV:
