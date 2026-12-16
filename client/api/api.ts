@@ -484,6 +484,14 @@ function authorizeLfmToken(token: string): Promise<Response> {
   });
 }
 
+async function getOIDCIdentities(): Promise<OIDCIdentity[]> {
+  return apiFetch<OIDCIdentity[]>(`/apis/web/v1/user/oidc`);
+}
+
+function unlinkOIDCIdentity(id: number): Promise<Response> {
+  return fetch(`/apis/web/v1/user/oidc/${id}`, { method: "DELETE" });
+}
+
 export {
   getTopAlbums,
   search,
@@ -522,6 +530,8 @@ export {
   reorderPlaylistTracks,
   playlistJspfUrl,
   authorizeLfmToken,
+  getOIDCIdentities,
+  unlinkOIDCIdentity,
   getAliases,
   createAlias,
   deleteAlias,
@@ -664,6 +674,16 @@ type ApiError = {
 };
 type Config = {
   default_theme: string;
+  oidc_enabled?: boolean;
+  oidc_provider_name?: string;
+};
+type OIDCIdentity = {
+  id: number;
+  user_id: number;
+  issuer: string;
+  subject: string;
+  email: string;
+  created_at: string;
 };
 type Obsession = {
   id: number;
@@ -750,6 +770,7 @@ export type {
   ApiKey,
   ApiError,
   Config,
+  OIDCIdentity,
   NowPlaying,
   Stats,
   RewindStats,

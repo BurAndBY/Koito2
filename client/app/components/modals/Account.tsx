@@ -1,5 +1,6 @@
-import { logout, updateUser } from "api/api";
-import { useState } from "react";
+import { getOIDCIdentities, logout, unlinkOIDCIdentity, updateUser } from "api/api";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AsyncButton } from "../AsyncButton";
 import { useAppContext } from "~/providers/AppProvider";
 import SubHeader from "../primitives/SubHeader";
@@ -16,7 +17,31 @@ export default function Account() {
   const [success, setSuccess] = useState("");
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [createAccountOpen, setCreateAccountOpen] = useState(false);
-  const { user, setUsername: setCtxUsername } = useAppContext();
+  const { user, setUsername: setCtxUsername, oidcEnabled, oidcProviderName } = useAppContext();
+  const queryClient = useQueryClient();
+
+  const { data: oidcIdentities = [] } = useQuery({
+    queryKey: ["oidc-identities", user?.id],
+    queryFn: getOIDCIdentities,
+    enabled: Boolean(user && oidcEnabled),
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const oidcErr = params.get("oidc_error");
+    if (oidcErr) setError(oidcErr);
+  }, []);
+
+  const handleUnlinkOIDC = async (id: number) => {
+    const r = await unlinkOIDCIdentity(id);
+    if (r.ok) {
+      queryClient.invalidateQueries({ queryKey: ["oidc-identities"] });
+    } else {
+      const j = await r.json().catch(() => ({}));
+      setError(j.error || "failed to unlink SSO identity");
+    }
+  };
 
   const logoutHandler = () => {
     setLoading(true);
@@ -147,6 +172,48 @@ export default function Account() {
             </AsyncButton>
           </div>
         </form>
+        {oidcEnabled && (
+          <div className="flex flex-col gap-3 pt-2 border-t border-(--color-bg-tertiary)">
+            <SubHeader>{oidcProviderName} Single Sign-On</SubHeader>
+            {oidcIdentities.length === 0 ? (
+              <p className="text-xs text-(--color-fg-secondary)">
+                No {oidcProviderName} account linked yet.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {oidcIdentities.map((ident) => (
+                  <div
+                    key={ident.id}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-(--border-radius) bg-(--color-bg-tertiary)/40 border border-(--color-bg-tertiary) text-xs"
+                  >
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-medium truncate">
+                        {ident.email || ident.subject}
+                      </span>
+                      <span className="text-(--color-fg-secondary) truncate">
+                        {ident.issuer}
+                      </span>
+                    </div>
+                    <AsyncButton
+                      loading={loading}
+                      onClick={() => handleUnlinkOIDC(ident.id)}
+                      confirm
+                      danger
+                    >
+                      Unlink
+                    </AsyncButton>
+                  </div>
+                ))}
+              </div>
+            )}
+            <a
+              href="/apis/web/v1/auth/oidc/login?mode=link"
+              className="w-fit px-3 py-1.5 text-xs rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary) hover:border-(--color-primary) transition-colors"
+            >
+              Link {oidcProviderName} Account
+            </a>
+          </div>
+        )}
         {success != "" && <p className="success">{success}</p>}
         {error != "" && <p className="error">{error}</p>}
       </div>
