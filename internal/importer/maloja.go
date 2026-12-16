@@ -88,5 +88,6 @@ func ImportMalojaFile(ctx context.Context, store importStore, mbzc mbz.MusicBrai
 		}
 		throttleFunc()
 	}
+	file.Close()
 	return finishImport(ctx, filename, len(export.Scrobbles))
 }

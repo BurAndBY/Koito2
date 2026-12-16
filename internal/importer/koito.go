@@ -168,6 +168,7 @@ func ImportKoitoFile(ctx context.Context, store importStore, filename string) er
 		count++
 	}
 
+	f.Close()
 	return finishImport(ctx, filename, count)
 }
 func getPrimaryAliasFromAliasSlice(aliases []models.Alias) string {
