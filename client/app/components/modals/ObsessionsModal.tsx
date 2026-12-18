@@ -234,7 +234,7 @@ export default function ObsessionsModal({
                   <input
                     type="text"
                     placeholder="Search a track from your library..."
-                    className="w-full bg-transparent text-sm text-(--color-fg) outline-none"
+                    className="w-full bg-transparent border-0 text-sm text-(--color-fg) outline-none focus:outline-none focus-visible:outline-none"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                   />

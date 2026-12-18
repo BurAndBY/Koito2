@@ -141,10 +141,21 @@ h5 {
   text-decoration: underline;
 }
 
-input[type="text"],
-input[type="password"],
-textarea {
-  border: 1px solid var(--color-bg-tertiary);
+@layer base {
+  input[type="text"],
+  input[type="password"],
+  textarea {
+    border: 1px solid var(--color-bg-tertiary);
+  }
+
+  input:focus-visible,
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    border-color: transparent;
+    outline: 1px solid var(--color-fg-tertiary);
+  }
 }
 
 input[type="checkbox"] {
@@ -182,14 +193,7 @@ input[type="checkbox"]:checked::after {
   -webkit-mask-position: center;
 }
 
-input:focus-visible,
-button:focus-visible,
-a:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  border-color: transparent;
-  outline: 1px solid var(--color-fg-tertiary);
-}
+/* focus-visible handled in @layer base */
 
 button:hover {
   cursor: pointer;

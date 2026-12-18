@@ -18,18 +18,21 @@ import {
   ArrowDown,
   ArrowUp,
   Download,
-  Edit3,
+  Edit,
   Globe,
   ImagePlus,
   ListMusic,
   Lock,
   Plus,
   Search,
+  Trash,
   Trash2,
+  X,
 } from "lucide-react";
 import { useAppContext } from "~/providers/AppProvider";
 import { timeListenedString } from "~/utils/utils";
 import { AsyncButton } from "~/components/AsyncButton";
+import { Modal } from "~/components/modals/Modal";
 
 export function meta() {
   return [{ title: "Playlist - Koito" }];
@@ -68,6 +71,8 @@ export default function PlaylistDetail() {
   const [editDesc, setEditDesc] = useState("");
   const [editPublic, setEditPublic] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const [trackQuery, setTrackQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Track[]>([]);
@@ -105,10 +110,15 @@ export default function PlaylistDetail() {
 
   const handleDeletePlaylist = async () => {
     if (!playlist) return;
-    const r = await deletePlaylist(playlist.id);
-    if (r.ok) {
-      queryClient.invalidateQueries({ queryKey: ["playlists"] });
-      navigate("/playlists");
+    setDeleting(true);
+    try {
+      const r = await deletePlaylist(playlist.id);
+      if (r.ok) {
+        queryClient.invalidateQueries({ queryKey: ["playlists"] });
+        navigate("/playlists");
+      }
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -189,24 +199,29 @@ export default function PlaylistDetail() {
   }
 
   const tracks = playlist.tracks || [];
+  const iconSize = 17;
+  const actionBtnClass =
+    "inline-flex items-center justify-center w-9 h-9 rounded-(--border-radius) bg-(--color-bg-secondary)/75 border border-(--color-bg-tertiary) text-(--color-fg-secondary) hover:text-(--color-fg) hover:border-(--color-primary) transition-colors hover:cursor-pointer";
+  const deleteBtnClass =
+    "inline-flex items-center justify-center w-9 h-9 rounded-(--border-radius) bg-(--color-bg-secondary)/75 border border-(--color-bg-tertiary) text-(--color-fg-secondary) hover:text-(--color-error) hover:border-(--color-error) transition-colors hover:cursor-pointer";
 
   return (
     <main className="flex flex-col grow w-full max-w-5xl mx-auto px-4 sm:px-10 py-8 sm:py-12 gap-8">
       <div className="flex flex-col sm:flex-row gap-6 items-start sm:items-end border-b border-(--color-bg-tertiary) pb-6">
-        <div className="relative shrink-0">
+        <div className="relative group w-40 h-40 rounded-(--border-radius) overflow-hidden shrink-0 border border-(--color-bg-tertiary) bg-(--color-bg-tertiary)">
           {playlist.image?.large ? (
             <img
               src={playlist.image.large}
               alt={playlist.title}
-              className="w-40 h-40 rounded-(--border-radius) object-cover border border-(--color-bg-tertiary)"
+              className="w-full h-full object-cover"
             />
           ) : (
-            <div className="w-40 h-40 rounded-(--border-radius) bg-(--color-bg-tertiary) flex items-center justify-center">
+            <div className="w-full h-full flex items-center justify-center">
               <ListMusic size={48} className="text-(--color-fg-secondary)" />
             </div>
           )}
           {isOwner && (
-            <div className="flex gap-1.5 mt-2">
+            <>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -214,24 +229,27 @@ export default function PlaylistDetail() {
                 className="hidden"
                 onChange={handleImageUpload}
               />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="px-2.5 py-1 text-xs rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary) hover:border-(--color-primary) inline-flex items-center gap-1 hover:cursor-pointer"
-              >
-                <ImagePlus size={12} />
-                Cover
-              </button>
-              {playlist.image?.large && (
+              <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center justify-center gap-2">
                 <button
                   type="button"
-                  onClick={handleRemoveImage}
-                  className="px-2 py-1 text-xs rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary) hover:border-(--color-error) hover:text-(--color-error) hover:cursor-pointer"
+                  title="Change Cover"
+                  onClick={() => fileInputRef.current?.click()}
+                  className={actionBtnClass}
                 >
-                  Clear
+                  <ImagePlus size={iconSize} />
                 </button>
-              )}
-            </div>
+                {playlist.image?.large && (
+                  <button
+                    type="button"
+                    title="Remove Cover"
+                    onClick={handleRemoveImage}
+                    className={deleteBtnClass}
+                  >
+                    <X size={iconSize} />
+                  </button>
+                )}
+              </div>
+            </>
           )}
         </div>
 
@@ -315,32 +333,29 @@ export default function PlaylistDetail() {
                 <a
                   href={playlistJspfUrl(playlist.id)}
                   download
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary) hover:border-(--color-primary) transition-colors"
+                  title="Download JSPF"
+                  className={actionBtnClass}
                 >
-                  <Download size={13} />
-                  JSPF
+                  <Download size={iconSize} />
                 </a>
                 {isOwner && (
                   <>
                     <button
                       type="button"
+                      title="Edit Playlist"
                       onClick={startEdit}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary) hover:border-(--color-primary) transition-colors hover:cursor-pointer"
+                      className={actionBtnClass}
                     >
-                      <Edit3 size={13} />
-                      Edit
+                      <Edit size={iconSize} />
                     </button>
-                    <AsyncButton
-                      loading={false}
-                      onClick={handleDeletePlaylist}
-                      confirm
-                      danger
+                    <button
+                      type="button"
+                      title="Delete Playlist"
+                      onClick={() => setDeleteModalOpen(true)}
+                      className={deleteBtnClass}
                     >
-                      <span className="inline-flex items-center gap-1 text-xs">
-                        <Trash2 size={13} />
-                        Delete
-                      </span>
-                    </AsyncButton>
+                      <Trash size={iconSize} />
+                    </button>
                   </>
                 )}
               </div>
@@ -351,14 +366,14 @@ export default function PlaylistDetail() {
 
       {isOwner && (
         <div className="relative">
-          <div className="flex items-center gap-2 px-3 py-2 rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary)">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary) focus-within:border-(--color-primary) transition-colors">
             <Search size={16} className="text-(--color-fg-secondary)" />
             <input
               type="text"
               value={trackQuery}
               onChange={(e) => handleSearchTracks(e.target.value)}
               placeholder="Search tracks in your library to add..."
-              className="flex-1 bg-transparent text-sm text-(--color-fg) focus:outline-none"
+              className="flex-1 bg-transparent border-0 text-sm text-(--color-fg) outline-none focus:outline-none focus-visible:outline-none"
             />
           </div>
           {(searching || searchResults.length > 0) && (
@@ -484,6 +499,26 @@ export default function PlaylistDetail() {
           ))}
         </div>
       )}
+      <Modal isOpen={deleteModalOpen} onClose={() => setDeleteModalOpen(false)}>
+        <div className="flex flex-col gap-4">
+          <h3 className="header-font text-xl font-bold">Delete Playlist?</h3>
+          <p className="text-sm text-(--color-fg-secondary)">
+            Are you sure you want to delete <span className="font-semibold text-(--color-fg)">{playlist.title}</span>? This cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setDeleteModalOpen(false)}
+              className="px-4 py-2 text-sm rounded-(--border-radius) border border-(--color-bg-tertiary) hover:cursor-pointer"
+            >
+              Cancel
+            </button>
+            <AsyncButton loading={deleting} onClick={handleDeletePlaylist} danger>
+              Delete
+            </AsyncButton>
+          </div>
+        </div>
+      </Modal>
     </main>
   );
 }
