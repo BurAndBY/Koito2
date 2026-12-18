@@ -16,4 +16,5 @@ export default [
   route("/auth/lastfm", "routes/LastFmAuth.tsx"),
   route("/api/auth", "routes/LastFmAuth.tsx", { id: "api-auth" }),
   route("/theme-helper", "routes/ThemeHelper.tsx"),
+  route("*", "routes/NotFound.tsx"),
 ] satisfies RouteConfig;
