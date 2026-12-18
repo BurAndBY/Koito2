@@ -139,8 +139,8 @@ export default function ObsessionsModal({
   );
 
   return (
-    <Modal isOpen={open} onClose={() => setOpen(false)} maxW={640}>
-      <div className="flex flex-col gap-5 max-h-[82vh] overflow-y-auto pr-1">
+    <Modal isOpen={open} onClose={() => setOpen(false)} maxW={600}>
+      <div className="flex flex-col gap-5">
         {/* Header */}
         <div className="flex items-center gap-2">
           <Flame size={20} className="text-(--color-primary)" />
