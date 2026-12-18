@@ -63,8 +63,7 @@ export default function Playlists() {
     <main className="flex flex-col grow w-full max-w-6xl mx-auto px-4 sm:px-10 py-8 sm:py-12 gap-8">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-(--color-bg-tertiary) pb-4">
         <div>
-          <h1 className="header-font text-3xl font-bold flex items-center gap-2.5">
-            <ListMusic size={28} className="text-(--color-primary)" />
+          <h1 className="header-font text-3xl font-bold">
             Playlists
           </h1>
           <p className="text-sm text-(--color-fg-secondary) mt-1">
