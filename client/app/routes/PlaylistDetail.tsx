@@ -386,13 +386,24 @@ export default function PlaylistDetail() {
                 searchResults.slice(0, 8).map((t) => (
                   <div
                     key={t.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-(--border-radius) hover:bg-(--color-bg-tertiary)/50"
+                    className="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-(--border-radius) hover:bg-(--color-bg-tertiary)/50"
                   >
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-sm font-medium truncate">{t.title}</span>
-                      <span className="text-xs text-(--color-fg-secondary) truncate">
-                        {t.artists?.map((a) => a.name).join(", ")}
-                      </span>
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      {t.image?.small ? (
+                        <img
+                          src={t.image.small}
+                          alt={t.title}
+                          className="w-9 h-9 rounded-(--border-radius) object-cover shrink-0"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-(--border-radius) bg-(--color-bg-tertiary) shrink-0" />
+                      )}
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-sm font-medium truncate">{t.title}</span>
+                        <span className="text-xs text-(--color-fg-secondary) truncate">
+                          {t.artists?.map((a) => a.name).join(", ")}
+                        </span>
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -462,9 +473,11 @@ export default function PlaylistDetail() {
                   ) : null}
                 </div>
               </div>
-              <span className="text-xs text-(--color-fg-tertiary) tabular-nums shrink-0">
-                {formatDuration(item.duration)}
-              </span>
+              {item.duration > 0 && (
+                <span className="text-xs text-(--color-fg-tertiary) tabular-nums shrink-0">
+                  {formatDuration(item.duration)}
+                </span>
+              )}
               {isOwner && (
                 <div className="flex items-center gap-1 shrink-0">
                   <button
