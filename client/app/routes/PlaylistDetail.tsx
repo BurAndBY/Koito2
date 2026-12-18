@@ -293,17 +293,6 @@ export default function PlaylistDetail() {
             </form>
           ) : (
             <>
-              <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-(--color-fg-secondary)">
-                {playlist.is_public ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Globe size={12} /> Public Playlist
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1">
-                    <Lock size={12} /> Private Playlist
-                  </span>
-                )}
-              </div>
               <h1 className="header-font text-3xl sm:text-4xl font-bold break-words">
                 {playlist.title}
               </h1>
@@ -313,6 +302,15 @@ export default function PlaylistDetail() {
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-(--color-fg-secondary) mt-1">
+                {playlist.is_public ? (
+                  <span className="inline-flex items-center gap-1 uppercase tracking-wider">
+                    <Globe size={12} /> Public Playlist
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 uppercase tracking-wider">
+                    <Lock size={12} /> Private Playlist
+                  </span>
+                )}
                 {playlist.username && (
                   <Link
                     to={`/u/${playlist.username}`}
