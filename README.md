@@ -1,58 +1,45 @@
 <div align="center">
-  
-![Koito logo](https://github.com/user-attachments/assets/bd69a050-b40f-4da7-8ff1-4607554bfd6d)
 
-_Koito (小糸) is a Japanese surname. It is also homophonous with the words 恋と (koi to), meaning "and/with love"._
+![Koito² logo](assets/logo-wide.svg)
+
+_Koito² is my featureful fork of the Koito project, containing features that will probably not be pushed upstream._
 
 </div>
 
-<div align="center">
-  
-  [![Ko-Fi](https://img.shields.io/badge/Ko--fi-F16061?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/gabehf)
-  
-</div>
+Please support the developer of the original Koito here: [![Ko-Fi](https://img.shields.io/badge/Ko--fi-F16061?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/gabehf)
 
-Koito is a modern, themeable ListenBrainz-compatible scrobbler for self-hosters who want control over their data and insights into their listening habits.
-It supports relaying to other compatible scrobblers, so you can try it safely without replacing your current setup.
+## Fork features
 
-> This project is under active development and still considered "unstable", which means the main branch can be unusable at times, and some breaking changes may occur. If you don't want to replace your current scrobbler
-> with Koito quite yet, you can [set up a relay](https://koito.io/guides/scrobbler/#set-up-a-relay) from Koito to another ListenBrainz-compatible
-> scrobbler. This is what I've been doing for the entire development of this app and it hasn't failed me once. Or, you can always use something
-> like [multi-scrobbler](https://github.com/FoxxMD/multi-scrobbler).
-
-## Features
-
-- ⚡ More performant than similar software
-- 🖌️ Sleek UI
-- 🔁 Compatible with anything that scrobbles to ListenBrainz
-- 🔌 Easy relay to your existing setup
-- 📂 Import support for Maloja, ListenBrainz, LastFM, and Spotify
+- 📋 Playlist support (custom covers, track ordering, JSPF export, public/private visibility)
+- 👥 Multi-account support (per-account stats/scrobbles, customizable profile banners & avatars, read-only `/u/:username` profiles)
+- 🔥 Obsessions (current & past track obsessions)
+- 🎧 Last.fm 2.0 API support (`/2.0/` scrobbling, now playing, web token auth `/auth/lastfm`, read endpoints)
+- 🔑 OpenID Connect (OIDC) SSO login & account linking
+- 🛠️ UI & Windows fixes (404 page, Last Played row hover actions, themed calendar/time picker, graph tooltips)
 
 ## Demo
 
-You can view my public instance with my listening data at https://koito.mnrva.dev
+I don't currently host a public instance, but you can view the original project's demo at https://koito.mnrva.dev
 
 ## Screenshots
 
-![screenshot one](assets/screenshot1_2.png)
+![screenshot one](assets/screenshot1_3.png)
 ![screenshot two](assets/screenshot2.png)
 ![screenshot three](assets/screenshot3.png)
 
 ## Installation
 
-See the [installation guide](https://koito.io/guides/installation/), or, if you just want to cut to the chase, use this docker compose file with a minimal configuration:
+This fork is WIP and does not publish container images, so build the frontend and Go binary manually:
 
-```yaml
-services:
-  koito:
-    image: gabehf/koito:latest
-    container_name: koito
-    ports:
-      - "4110:4110"
-    volumes:
-      - ./koito:/etc/koito
-    restart: unless-stopped
+```sh
+cd client
+bun install
+BUILD_TARGET=docker bun run build
+cd ..
+go build -o koito ./cmd/api
 ```
+
+On Windows without CGO, build with `CGO_ENABLED=0 go build -o koito.exe ./cmd/api`.
 
 ## Importing Data
 
@@ -64,21 +51,9 @@ Before importing, it is recommended you set up any image sources you want to hav
 
 See the [configuration reference](https://koito.io/reference/configuration/) in the docs.
 
-## Contributing
+### Fork-added config options
 
-There are currently some known issues that I am actively working on, in addition to adding new features. If you want to contribute (especially more and more robust testing) feel free to fork the repository and make a pull request with your changes.
-
-If you have any feature ideas, open a GitHub issue to let me know. I'm sorting through ideas to decide which data visualizations and customization options to add next.
-
-You can also donate money to me, @gabehf, the primary developer, via the "sponsor" or "ko-fi" buttons, and I will spend that money on luxurious trips and fine cuisine in foreign countries, or rent.
-
-## Albums that fueled development + notes
-
-More relevant here than any of my other projects...
-
-Not just during development, you can see my complete listening data on my [live demo instance](https://koito.mnrva.dev).
-
-#### Random notes
-
-- I find it a little annoying when READMEs use emoji but everyone else is doing it so I felt like I had to...
-- About 50% of the reason I built this was minor/not-so-minor greivances with Maloja. Could I have just contributed to Maloja? Maybe, but I like building stuff and I like Koito's UI a lot more anyways.
+- `KOITO_OIDC_ISSUER`, `KOITO_OIDC_CLIENT_ID`, `KOITO_OIDC_CLIENT_SECRET`, `KOITO_OIDC_REDIRECT_URL`: OIDC provider settings (OIDC activates when issuer, client ID, and redirect URL are set; no default)
+- `KOITO_OIDC_PROVIDER_NAME`: Display name on the SSO button (default `"SSO"`)
+- `KOITO_OIDC_SCOPES`: Requested OIDC scopes (default `"openid profile email"`)
+- `KOITO_OIDC_AUTO_REGISTER`: Auto-create Koito accounts on first SSO login (default `true`; set `"false"` to disable)
