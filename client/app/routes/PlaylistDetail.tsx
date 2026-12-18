@@ -207,7 +207,7 @@ export default function PlaylistDetail() {
 
   return (
     <main className="flex flex-col grow w-full max-w-5xl mx-auto px-4 sm:px-10 py-8 sm:py-12 gap-8">
-      <div className="flex flex-col sm:flex-row gap-6 items-start sm:items-end border-b border-(--color-bg-tertiary) pb-6">
+      <div className="flex flex-col sm:flex-row gap-6 items-start border-b border-(--color-bg-tertiary) pb-6">
         <div className="relative group w-40 h-40 rounded-(--border-radius) overflow-hidden shrink-0 border border-(--color-bg-tertiary) bg-(--color-bg-tertiary)">
           {playlist.image?.large ? (
             <img
@@ -254,111 +254,70 @@ export default function PlaylistDetail() {
         </div>
 
         <div className="flex-1 min-w-0 flex flex-col gap-2">
-          {editing ? (
-            <form onSubmit={handleSaveEdit} className="flex flex-col gap-2.5 max-w-lg">
-              <input
-                type="text"
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-                required
-                className="px-3 py-1.5 text-lg font-bold rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary)"
-              />
-              <textarea
-                value={editDesc}
-                onChange={(e) => setEditDesc(e.target.value)}
-                rows={2}
-                placeholder="Description"
-                className="px-3 py-1.5 text-sm rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary)"
-              />
-              <label className="inline-flex items-center gap-2 text-xs text-(--color-fg-secondary)">
-                <input
-                  type="checkbox"
-                  checked={editPublic}
-                  onChange={(e) => setEditPublic(e.target.checked)}
-                />
-                Public playlist
-              </label>
-              <div className="flex gap-2">
-                <AsyncButton loading={saving} type="submit">
-                  Save
-                </AsyncButton>
+          <h1 className="header-font text-3xl sm:text-4xl font-bold break-words">
+            {playlist.title}
+          </h1>
+          {playlist.description && (
+            <p className="text-sm text-(--color-fg-secondary)">
+              {playlist.description}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-(--color-fg-secondary) mt-1">
+            {playlist.is_public ? (
+              <span className="inline-flex items-center gap-1 uppercase tracking-wider">
+                <Globe size={12} /> Public Playlist
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 uppercase tracking-wider">
+                <Lock size={12} /> Private Playlist
+              </span>
+            )}
+            {playlist.username && (
+              <Link
+                to={`/u/${playlist.username}`}
+                className="font-medium text-(--color-fg) hover:text-(--color-primary)"
+              >
+                @{playlist.username}
+              </Link>
+            )}
+            <span>
+              {playlist.track_count}{" "}
+              {playlist.track_count === 1 ? "track" : "tracks"}
+            </span>
+            {playlist.total_duration > 0 && (
+              <span>{timeListenedString(playlist.total_duration)}</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 mt-2">
+            <a
+              href={playlistJspfUrl(playlist.id)}
+              download
+              title="Download JSPF"
+              className={actionBtnClass}
+            >
+              <Download size={iconSize} />
+            </a>
+            {isOwner && (
+              <>
                 <button
                   type="button"
-                  onClick={() => setEditing(false)}
-                  className="px-3 py-1.5 text-xs rounded-(--border-radius) border border-(--color-bg-tertiary) hover:cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : (
-            <>
-              <h1 className="header-font text-3xl sm:text-4xl font-bold break-words">
-                {playlist.title}
-              </h1>
-              {playlist.description && (
-                <p className="text-sm text-(--color-fg-secondary)">
-                  {playlist.description}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-(--color-fg-secondary) mt-1">
-                {playlist.is_public ? (
-                  <span className="inline-flex items-center gap-1 uppercase tracking-wider">
-                    <Globe size={12} /> Public Playlist
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 uppercase tracking-wider">
-                    <Lock size={12} /> Private Playlist
-                  </span>
-                )}
-                {playlist.username && (
-                  <Link
-                    to={`/u/${playlist.username}`}
-                    className="font-medium text-(--color-fg) hover:text-(--color-primary)"
-                  >
-                    @{playlist.username}
-                  </Link>
-                )}
-                <span>
-                  {playlist.track_count}{" "}
-                  {playlist.track_count === 1 ? "track" : "tracks"}
-                </span>
-                {playlist.total_duration > 0 && (
-                  <span>{timeListenedString(playlist.total_duration)}</span>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 mt-2">
-                <a
-                  href={playlistJspfUrl(playlist.id)}
-                  download
-                  title="Download JSPF"
+                  title="Edit Playlist"
+                  onClick={startEdit}
                   className={actionBtnClass}
                 >
-                  <Download size={iconSize} />
-                </a>
-                {isOwner && (
-                  <>
-                    <button
-                      type="button"
-                      title="Edit Playlist"
-                      onClick={startEdit}
-                      className={actionBtnClass}
-                    >
-                      <Edit size={iconSize} />
-                    </button>
-                    <button
-                      type="button"
-                      title="Delete Playlist"
-                      onClick={() => setDeleteModalOpen(true)}
-                      className={deleteBtnClass}
-                    >
-                      <Trash size={iconSize} />
-                    </button>
-                  </>
-                )}
-              </div>
-            </>
-          )}
+                  <Edit size={iconSize} />
+                </button>
+                <button
+                  type="button"
+                  title="Delete Playlist"
+                  onClick={() => setDeleteModalOpen(true)}
+                  className={deleteBtnClass}
+                >
+                  <Trash size={iconSize} />
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -510,6 +469,46 @@ export default function PlaylistDetail() {
           ))}
         </div>
       )}
+      <Modal isOpen={editing} onClose={() => setEditing(false)}>
+        <form onSubmit={handleSaveEdit} className="flex flex-col gap-4">
+          <h3 className="header-font text-xl font-bold">Edit Playlist</h3>
+          <input
+            type="text"
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            placeholder="Playlist title"
+            required
+            className="px-3 py-2 text-sm rounded-(--border-radius) bg-(--color-bg) border border-(--color-bg-tertiary) text-(--color-fg) focus:outline-none focus:border-(--color-primary)"
+          />
+          <textarea
+            value={editDesc}
+            onChange={(e) => setEditDesc(e.target.value)}
+            rows={3}
+            placeholder="Description (optional)"
+            className="px-3 py-2 text-sm rounded-(--border-radius) bg-(--color-bg) border border-(--color-bg-tertiary) text-(--color-fg) focus:outline-none focus:border-(--color-primary)"
+          />
+          <label className="inline-flex items-center gap-2 text-sm text-(--color-fg-secondary) hover:cursor-pointer">
+            <input
+              type="checkbox"
+              checked={editPublic}
+              onChange={(e) => setEditPublic(e.target.checked)}
+            />
+            Public playlist
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="px-4 py-2 text-sm rounded-(--border-radius) border border-(--color-bg-tertiary) hover:cursor-pointer"
+            >
+              Cancel
+            </button>
+            <AsyncButton loading={saving} type="submit">
+              Save
+            </AsyncButton>
+          </div>
+        </form>
+      </Modal>
       <Modal isOpen={deleteModalOpen} onClose={() => setDeleteModalOpen(false)}>
         <div className="flex flex-col gap-4">
           <h3 className="header-font text-xl font-bold">Delete Playlist?</h3>
