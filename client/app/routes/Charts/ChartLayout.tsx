@@ -4,6 +4,7 @@ import { average } from "color.js";
 import { type PaginatedResponse } from "api/api";
 import PeriodSelector from "~/components/PeriodSelector";
 import { useAppContext } from "~/providers/AppProvider";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface ChartLayoutProps<T> {
   title: "Top Albums" | "Top Tracks" | "Top Artists" | "Last Played";
@@ -208,6 +209,43 @@ export default function ChartLayout<T>({
     return `${formatter.format(from)} – ${formatter.format(to)}`;
   };
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil((data.total_record_count || 0) / (data.items_per_page || 1)),
+  );
+  const selectClass =
+    "px-2.5 py-1.5 text-sm rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary) text-(--color-fg) outline-none focus:border-(--color-primary)";
+  const pageBtnClass =
+    "inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary) text-(--color-fg-secondary) hover:text-(--color-fg) hover:border-(--color-primary) disabled:opacity-40 disabled:hover:border-(--color-bg-tertiary) transition-colors";
+  const paginationBar = (
+    <div className="flex items-center justify-between gap-4 w-full">
+      <span className="text-xs text-(--color-fg-secondary)">
+        Page {currentPage} of {totalPages}
+        {data.total_record_count > 0 ? ` · ${data.total_record_count.toLocaleString()} total` : ""}
+      </span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          className={pageBtnClass}
+          onClick={handlePrevPage}
+          disabled={currentPage <= 1}
+        >
+          <ChevronLeft size={14} />
+          Prev
+        </button>
+        <button
+          type="button"
+          className={pageBtnClass}
+          onClick={handleNextPage}
+          disabled={!data.has_next_page}
+        >
+          Next
+          <ChevronRight size={14} />
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div
       className="w-full min-h-screen"
@@ -218,19 +256,22 @@ export default function ChartLayout<T>({
       <title>{pgTitle}</title>
       <meta property="og:title" content={pgTitle} />
       <meta name="description" content={pgTitle} />
-      <div className="w-(100%-3) sm:w-17/20 mx-auto ml-3 sm:ml-18 mt-6 sm:mt-12">
-        <h1>{title}</h1>
-        <div className="flex flex-col items-start lg:flex-row sm:items-start gap-2 sm:gap-4">
+      <div className="w-full max-w-5xl mx-auto px-4 sm:px-10 py-8 sm:py-12 flex flex-col gap-5">
+        <div>
+          <h1 className="header-font text-3xl sm:text-4xl font-bold">{title}</h1>
+          <p className="mt-1 text-sm text-(--color-fg-secondary)">{getDateRange()}</p>
+        </div>
+        <div className="flex flex-col items-start lg:flex-row lg:items-center justify-between gap-3 border-b border-(--color-bg-tertiary) pb-4">
           <PeriodSelector
             current={period}
             setter={handleSetPeriod}
             disableCache
           />
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-2">
             <select
               value={year ?? ""}
               onChange={(e) => handleSetYear(e.target.value)}
-              className="px-2 py-1 rounded border border-gray-400"
+              className={selectClass}
             >
               <option value="">Year</option>
               {yearOptions.map((y) => (
@@ -242,7 +283,7 @@ export default function ChartLayout<T>({
             <select
               value={month ?? ""}
               onChange={(e) => handleSetMonth(e.target.value)}
-              className="px-2 py-1 rounded border border-gray-400"
+              className={selectClass}
             >
               <option value="">Month</option>
               {monthOptions.map((m) => (
@@ -254,7 +295,7 @@ export default function ChartLayout<T>({
             <select
               value={week ?? ""}
               onChange={(e) => handleSetWeek(e.target.value)}
-              className="px-2 py-1 rounded border border-gray-400"
+              className={selectClass}
             >
               <option value="">Week</option>
               {weekOptions.map((w) => (
@@ -265,8 +306,8 @@ export default function ChartLayout<T>({
             </select>
           </div>
         </div>
-        <p className="mt-2 text-sm text-color-fg-secondary">{getDateRange()}</p>
-        <div className="mt-10 sm:mt-20 flex mx-auto justify-between">
+        {paginationBar}
+        <div className="w-full">
           {render({
             data,
             page: currentPage,
@@ -274,6 +315,7 @@ export default function ChartLayout<T>({
             onPrev: handlePrevPage,
           })}
         </div>
+        {paginationBar}
       </div>
     </div>
   );
