@@ -29,20 +29,8 @@ export default function AlbumChart() {
       title="Top Albums"
       initialData={initialData}
       endpoint="chart/top/albums"
-      render={({ data, page, onNext, onPrev }) => (
-        <div className="flex flex-col gap-5 text-sm md:text-[16px] w-11/12 max-w-[1000px]">
-          <div className="flex gap-15 mx-auto">
-            <button className="default" onClick={onPrev} disabled={page <= 1}>
-              Prev
-            </button>
-            <button
-              className="default"
-              onClick={onNext}
-              disabled={!data.has_next_page}
-            >
-              Next
-            </button>
-          </div>
+      render={({ data }) => (
+        <div className="text-sm md:text-[16px] w-full">
           <TopItemList
             ranked
             separators
@@ -51,18 +39,6 @@ export default function AlbumChart() {
             type="album"
             slug=""
           />
-          <div className="flex gap-15 mx-auto">
-            <button className="default" onClick={onPrev} disabled={page <= 1}>
-              Prev
-            </button>
-            <button
-              className="default"
-              onClick={onNext}
-              disabled={!data.has_next_page}
-            >
-              Next
-            </button>
-          </div>
         </div>
       )}
     />

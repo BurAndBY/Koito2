@@ -9,7 +9,7 @@ import ListensTable from "~/components/ListensTable";
 
 export async function clientLoader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
-  const page = url.searchParams.get("page") || "0";
+  const page = url.searchParams.get("page") || "1";
   url.searchParams.set("page", page);
 
   const res = await fetch(
@@ -54,35 +54,9 @@ export default function Listens() {
       title="Last Played"
       initialData={initialData}
       endpoint="listens"
-      render={({ data, page, onNext, onPrev }) => (
-        <div className="flex flex-col gap-5 text-sm md:text-[16px] w-11/12 max-w-[1000px]">
-          <div className="flex gap-15 mx-auto">
-            <button className="default" onClick={onPrev} disabled={page <= 1}>
-              Prev
-            </button>
-            <button
-              className="default"
-              onClick={onNext}
-              disabled={!data.has_next_page}
-            >
-              Next
-            </button>
-          </div>
-          <div>
-            <ListensTable listens={data.items} onDelete={handleDelete} />
-          </div>
-          <div className="flex gap-15 mx-auto">
-            <button className="default" onClick={onPrev} disabled={page === 0}>
-              Prev
-            </button>
-            <button
-              className="default"
-              onClick={onNext}
-              disabled={!data.has_next_page}
-            >
-              Next
-            </button>
-          </div>
+      render={({ data }) => (
+        <div className="card px-4 py-1 text-sm md:text-[15px] w-full [&_table]:mt-0">
+          <ListensTable listens={data.items} onDelete={handleDelete} />
         </div>
       )}
     />
