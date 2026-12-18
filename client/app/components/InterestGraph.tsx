@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, type InterestBucket } from "api/api";
 import { useTheme } from "~/hooks/useTheme";
-import { Area, AreaChart } from "recharts";
+import { Area, AreaChart, Tooltip } from "recharts";
 import CardHeader from "./primitives/CardHeader";
 
 interface Props {
@@ -67,6 +67,26 @@ export default function InterestGraph({ buckets = 16, type, id }: Props) {
               <stop offset="95%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
+          <Tooltip
+            cursor={{ stroke: theme.bgTertiary, strokeWidth: 1 }}
+            content={({ active, payload }) => {
+              if (!active || !payload?.length) return null;
+              const bucket = payload[0].payload as InterestBucket;
+              const start = new Date(bucket.bucket_start).toLocaleDateString();
+              const end = new Date(bucket.bucket_end).toLocaleDateString();
+              const count = bucket.listen_count ?? 0;
+              return (
+                <div className="px-2.5 py-1.5 rounded-(--border-radius) bg-(--color-bg-secondary) border border-(--color-bg-tertiary) shadow-md text-xs text-(--color-fg) whitespace-nowrap">
+                  <div className="font-semibold">
+                    {count} {count === 1 ? "play" : "plays"}
+                  </div>
+                  <div className="text-(--color-fg-secondary)">
+                    {start === end ? start : `${start} – ${end}`}
+                  </div>
+                </div>
+              );
+            }}
+          />
           <Area
             dataKey="listen_count"
             type="natural"
@@ -85,7 +105,7 @@ export default function InterestGraph({ buckets = 16, type, id }: Props) {
             animationDuration={0}
             animationEasing="ease-in-out"
             dot={false}
-            activeDot={false}
+            activeDot={{ r: 4, fill: color, stroke: theme.bg, strokeWidth: 2 }}
             style={{ filter: `drop-shadow(0px 0px 0px ${color})` }}
           />
         </AreaChart>
