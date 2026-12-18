@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 180" width="560" height="180" role="img" aria-label="koito squared">
+  <!-- Icon (512x512 scaled to 148x148 at x=16, y=16) -->
+  <g transform="translate(16, 16) scale(0.2890625)">
+    <rect x="16" y="16" width="480" height="480" rx="116" fill="#211916" />
+    <g fill="none" stroke="#ff9f7f" stroke-linecap="round" stroke-linejoin="round">
+      <!-- k -->
+      <g stroke-width="48">
+        <path d="M 148,140 L 148,372" />
+        <path d="M 256,214 L 148,296" />
+        <path d="M 192,262 L 262,372" />
+      </g>
+      <!-- 2 -->
+      <path d="M 304,158 C 304,130 364,130 364,162 C 364,186 304,208 304,228 L 368,228" stroke-width="34" />
+    </g>
+  </g>
+
+  <!-- Custom rounded geometric wordmark: koito² -->
+  <g fill="none" stroke="#211916" stroke-width="14.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- k -->
+    <path d="M 198,39 L 198,123" />
+    <path d="M 244,69 L 198,103" />
+    <path d="M 216,90 L 248,123" />
+    <!-- o -->
+    <circle cx="294" cy="96" r="27" />
+    <!-- i -->
+    <path d="M 346,44 L 346,45" />
+    <path d="M 346,72 L 346,123" />
+    <!-- t -->
+    <path d="M 386,44 L 386,109 C 386,121 394,124 406,123" />
+    <path d="M 368,69 L 404,69" />
+    <!-- o -->
+    <circle cx="448" cy="96" r="27" />
+    <!-- ² -->
+    <path d="M 494,45 C 494,31 524,31 524,46 C 524,58 494,69 494,78 L 526,78" stroke="#e87d5b" stroke-width="10.5" />
+  </g>
+</svg>
