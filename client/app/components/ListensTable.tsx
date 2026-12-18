@@ -10,6 +10,7 @@ import { Flame, ListPlus, Plus, Trash2 } from "lucide-react";
 import AddToPlaylistModal from "./modals/AddToPlaylistModal";
 import ObsessionsModal from "./modals/ObsessionsModal";
 import AddListenModal from "./modals/AddListenModal";
+import { Modal } from "./modals/Modal";
 
 interface ListensTableProps {
   listens: Listen[];
@@ -42,6 +43,8 @@ export default function ListensTable({
     artist?: string;
   } | null>(null);
   const [scrobbleTrackId, setScrobbleTrackId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Listen | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const imgColSizeClasses = "py-3 min-w-8 sm:min-w-11";
   const imgSize = 32;
@@ -93,7 +96,7 @@ export default function ListensTable({
           title="Remove Listen"
           aria-label="Delete"
           className="p-1 rounded-(--border-radius) text-(--color-fg-tertiary) hover:text-(--color-error) hover:bg-(--color-bg-tertiary)/60 transition-colors hover:cursor-pointer"
-          onClick={() => onDelete(listen)}
+          onClick={() => setDeleteTarget(listen)}
         >
           <Trash2 size={14} />
         </button>
@@ -211,6 +214,52 @@ export default function ListensTable({
           setOpen={(o: boolean) => !o && setScrobbleTrackId(null)}
           trackid={scrobbleTrackId}
         />
+      )}
+      {deleteTarget && onDelete && (
+        <Modal
+          isOpen={Boolean(deleteTarget)}
+          onClose={() => !deleting && setDeleteTarget(null)}
+          maxW={400}
+        >
+          <div className="flex flex-col gap-4">
+            <h3 className="header-font text-lg font-semibold">
+              Remove Listen?
+            </h3>
+            <p className="text-sm text-(--color-fg-secondary)">
+              Are you sure you want to remove{" "}
+              <span className="font-medium text-(--color-fg)">
+                {deleteTarget.track.title}
+              </span>{" "}
+              from your listening history?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-3.5 py-1.5 text-xs rounded-(--border-radius) border border-(--color-bg-tertiary) hover:cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  try {
+                    await onDelete(deleteTarget);
+                    setDeleteTarget(null);
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+                className="px-3.5 py-1.5 text-xs font-medium rounded-(--border-radius) bg-(--color-error) text-white disabled:opacity-50 hover:cursor-pointer"
+              >
+                {deleting ? "Removing..." : "Remove"}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </>
   );

@@ -68,8 +68,8 @@ export default function AddToPlaylistModal({ open, setOpen, track }: Props) {
   };
 
   return (
-    <Modal isOpen={open} onClose={() => setOpen(false)}>
-      <div className="flex flex-col gap-4 w-full max-w-md mx-auto">
+    <Modal isOpen={open} onClose={() => setOpen(false)} maxW={420}>
+      <div className="flex flex-col gap-3.5 w-full">
         <div>
           <h3 className="header-font text-xl font-bold flex items-center gap-2">
             <ListMusic size={20} className="text-(--color-primary)" />
@@ -152,17 +152,21 @@ export default function AddToPlaylistModal({ open, setOpen, track }: Props) {
           <p className="text-xs uppercase tracking-wider text-(--color-fg-secondary)">
             New Playlist
           </p>
-          <div className="flex gap-2">
+          <div className="flex gap-2 items-center">
             <input
               type="text"
               placeholder="Playlist title"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              className="flex-1 px-3 py-2 text-sm rounded-(--border-radius) bg-(--color-bg) border border-(--color-bg-tertiary) text-(--color-fg) focus:outline-none focus:border-(--color-primary)"
+              className="flex-1 px-3 py-1.5 text-sm rounded-(--border-radius) bg-(--color-bg) border border-(--color-bg-tertiary) text-(--color-fg) focus:outline-none focus:border-(--color-primary)"
             />
-            <AsyncButton loading={creating} type="submit">
-              Create
-            </AsyncButton>
+            <button
+              type="submit"
+              disabled={creating}
+              className="px-3.5 py-1.5 text-sm font-medium rounded-(--border-radius) bg-(--color-primary) text-(--color-bg) disabled:opacity-50 shrink-0 hover:cursor-pointer"
+            >
+              {creating ? "Creating..." : "Create"}
+            </button>
           </div>
           <label className="inline-flex items-center gap-2 text-xs text-(--color-fg-secondary) hover:cursor-pointer">
             <input
