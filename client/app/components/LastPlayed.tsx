@@ -122,6 +122,7 @@ export default function LastPlays(props: Props) {
           npData={npData}
           showNP={showNP()}
           hideArtists={props.hideArtists}
+          readOnly={props.readOnly}
           onDelete={props.readOnly ? undefined : handleDelete}
         />
       )}

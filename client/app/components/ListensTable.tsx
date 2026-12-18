@@ -5,12 +5,18 @@ import { type Listen, type NowPlaying } from "api/api";
 import { Link } from "react-router";
 import { timeSince } from "~/utils/utils";
 import { useAppContext } from "~/providers/AppProvider";
+import { useState } from "react";
+import { Flame, ListPlus, Plus, Trash2 } from "lucide-react";
+import AddToPlaylistModal from "./modals/AddToPlaylistModal";
+import ObsessionsModal from "./modals/ObsessionsModal";
+import AddListenModal from "./modals/AddListenModal";
 
 interface ListensTableProps {
   listens: Listen[];
   npData?: NowPlaying;
   showNP?: boolean;
   hideArtists?: boolean;
+  readOnly?: boolean;
   onDelete?: (listen: Listen) => void;
 }
 
@@ -19,15 +25,85 @@ export default function ListensTable({
   npData,
   showNP,
   hideArtists,
+  readOnly = false,
   onDelete,
 }: ListensTableProps) {
-  const { user } = useAppContext();
+  const { user, account } = useAppContext();
+  const isOwner = Boolean(
+    user && !readOnly && (!account || user.username === account.username),
+  );
+  const [playlistTrack, setPlaylistTrack] = useState<{
+    id: number;
+    title: string;
+  } | null>(null);
+  const [obsessionTrack, setObsessionTrack] = useState<{
+    id: number;
+    title: string;
+    artist?: string;
+  } | null>(null);
+  const [scrobbleTrackId, setScrobbleTrackId] = useState<number | null>(null);
+
   const imgColSizeClasses = "py-3 min-w-8 sm:min-w-11";
   const imgSize = 32;
   const timeColClasses = "text-(--color-fg-tertiary) pr-2 sm:pr-4 sm:text-sm";
+  const rowBtnClass =
+    "p-1 rounded-(--border-radius) text-(--color-fg-tertiary) hover:text-(--color-fg) hover:bg-(--color-bg-tertiary)/60 transition-colors hover:cursor-pointer";
+
+  const renderTrackActions = (
+    track: { id: number; title: string; artists?: { name: string }[] },
+    listen?: Listen,
+  ) => (
+    <div className="flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+      <button
+        type="button"
+        title="Add to Playlist"
+        aria-label="Add to Playlist"
+        className={rowBtnClass}
+        onClick={() => setPlaylistTrack({ id: track.id, title: track.title })}
+      >
+        <ListPlus size={14} />
+      </button>
+      <button
+        type="button"
+        title="Set as Obsession"
+        aria-label="Set as Obsession"
+        className={rowBtnClass}
+        onClick={() =>
+          setObsessionTrack({
+            id: track.id,
+            title: track.title,
+            artist: track.artists?.map((a) => a.name).join(", "),
+          })
+        }
+      >
+        <Flame size={14} />
+      </button>
+      <button
+        type="button"
+        title="Scrobble Track"
+        aria-label="Scrobble Track"
+        className={rowBtnClass}
+        onClick={() => setScrobbleTrackId(track.id)}
+      >
+        <Plus size={14} />
+      </button>
+      {listen && onDelete && (
+        <button
+          type="button"
+          title="Remove Listen"
+          aria-label="Delete"
+          className="p-1 rounded-(--border-radius) text-(--color-fg-tertiary) hover:text-(--color-error) hover:bg-(--color-bg-tertiary)/60 transition-colors hover:cursor-pointer"
+          onClick={() => onDelete(listen)}
+        >
+          <Trash2 size={14} />
+        </button>
+      )}
+    </div>
+  );
 
   return (
-    <table className="table border-collapse mt-6 w-full">
+    <>
+      <table className="table border-collapse mt-6 w-full">
       <tbody>
         {showNP && npData && (
           <tr className="group border-b border-(--color-bg-tertiary) relative last:border-b-0">
@@ -63,6 +139,11 @@ export default function ListensTable({
                 {"Now Playing"}
               </div>
             </td>
+            {isOwner && (
+              <td className="hidden sm:table-cell pl-1 whitespace-nowrap">
+                {renderTrackActions(npData.track)}
+              </td>
+            )}
           </tr>
         )}
         {listens.map((item) => (
@@ -101,19 +182,36 @@ export default function ListensTable({
             >
               {timeSince(new Date(item.time))}
             </td>
-            <td className="hidden sm:table">
-              <button
-                onClick={() => onDelete?.(item)}
-                className="absolute top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity text-(--color-fg-tertiary) hover:text-(--color-error)"
-                aria-label="Delete"
-                hidden={!user || !onDelete}
-              >
-                ×
-              </button>
-            </td>
+            {isOwner && (
+              <td className="hidden sm:table-cell pl-1 whitespace-nowrap">
+                {renderTrackActions(item.track, item)}
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
     </table>
+      {playlistTrack && (
+        <AddToPlaylistModal
+          open={Boolean(playlistTrack)}
+          setOpen={(o) => !o && setPlaylistTrack(null)}
+          track={playlistTrack}
+        />
+      )}
+      {obsessionTrack && (
+        <ObsessionsModal
+          open={Boolean(obsessionTrack)}
+          setOpen={(o: boolean) => !o && setObsessionTrack(null)}
+          preselectedTrack={obsessionTrack}
+        />
+      )}
+      {scrobbleTrackId !== null && (
+        <AddListenModal
+          open={scrobbleTrackId !== null}
+          setOpen={(o: boolean) => !o && setScrobbleTrackId(null)}
+          trackid={scrobbleTrackId}
+        />
+      )}
+    </>
   );
 }
